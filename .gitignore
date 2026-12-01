@@ -1,0 +1,20 @@
+# Build output
+build*/
+*.o
+
+# Datasets and caches (too large for Git)
+data/
+*.bin
+*.mtx
+*.mtx.gz
+*.txt.gz
+
+# Local copies of course files; the shared ones live in docs/
+/*.pdf
+/*.pptx
+/*.html
+
+# Editors and tools
+.vscode/
+.claude/
+__pycache__/
