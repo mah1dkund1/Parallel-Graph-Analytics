@@ -8,23 +8,22 @@ Porumbescu and Owens, GrAPL 2022, [DOI](https://doi.org/10.1109/IPDPSW55747.2022
 [arXiv](https://arxiv.org/abs/2212.08200)). Semester project for Parallel and
 Distributed Computing, group Sentinel.
 
-## Status
+## What is here
 
-| Part | State |
-| --- | --- |
-| CSR and CSC graph, edge list, Matrix Market, binary cache | Done |
-| Seeded SSSP weights, test graph generators | Done |
-| Sparse and dense frontiers | Done |
-| Operators `compute`, `filter`, `advance_push`, `advance_pull` | Serial only |
-| BFS and SSSP on the abstraction | Done (`seq`) |
-| PageRank and Connected Components on the abstraction | To do |
-| Serial baselines and validators for all four algorithms | Done |
-| `omp_bsp`, lock-free frontier, load balancing, direction switching | To do |
-| `omp_async`, `omp_simd`, benchmark harness | To do |
-| Paper-style mutex baseline | To do |
-| `mpi_bsp` and partitioning | To do |
+| Backend | `--backend` | Idea |
+| --- | --- | --- |
+| Best serial code | `baseline` | Queue BFS, Dijkstra, power iteration, union-find |
+| Serial abstraction | `seq` | The operators on one thread |
+| Paper-style | `mutex` | Parallel frontier loop with one mutex on the output |
+| `omp_bsp` | `omp` | Lock-free frontier, vertex or edge balanced, push, pull or automatic |
+| `omp_async` | `async` | No barriers, shared worklist |
+| `omp_simd` | `simd` | `omp_bsp` with AVX2 and vectorised dense kernels |
+| `mpi_bsp` | `pga_mpi` | MPI and OpenMP, with block, hash or degree-balanced partitions |
 
-No performance results yet.
+Algorithms: breadth-first search, single-source shortest paths, PageRank and
+weakly connected components. All of them run on every backend.
+
+Performance measurements are still to be done.
 
 ## Build
 
@@ -32,41 +31,54 @@ Needs Linux or WSL2, GCC 13 or newer, CMake 3.22 or newer and Git.
 
 ```bash
 sudo apt update
-sudo apt install build-essential cmake ninja-build git libgtest-dev libopenmpi-dev openmpi-bin
+sudo apt install build-essential cmake git libgtest-dev libopenmpi-dev openmpi-bin
 
 cmake -B build
 cmake --build build -j
 ctest --test-dir build --output-on-failure
 ```
 
-Without `libgtest-dev`, CMake downloads GoogleTest. Options:
-`-DPGA_SANITIZE=ON` (AddressSanitizer and UBSan), `-DPGA_WERROR=ON`,
-`-DPGA_BUILD_TESTS=OFF`.
+Without `libgtest-dev`, CMake downloads GoogleTest. Without MPI, everything else
+still builds. Options: `-DPGA_SANITIZE=ON` (AddressSanitizer and UBSan; MPI tests
+are left out), `-DPGA_WERROR=ON`, `-DPGA_MPI=OFF`, `-DPGA_BUILD_TESTS=OFF`.
 
 ## Run
 
 ```bash
-./build/pga_run data/roadNet-CA.txt sssp --undirected --random-weights --backend seq
-./build/pga_run data/web-Google.txt pagerank --save-cache data/web-Google.bin
+# Convert a text graph to the binary cache once (weights are stored in it).
+./build/pga_run data/web-Google.txt cc --random-weights --save-cache data/web-Google.bin
+
+./build/pga_run data/web-Google.bin bfs --backend omp --direction auto --threads 4
+./build/pga_run data/web-Google.bin sssp --backend async --repeat 10 --warmup 1 --csv out.csv
+mpirun -n 4 ./build/pga_mpi data/web-Google.bin pagerank --iterations 20 --partition degree
+
+# Synthetic Graph500 graph with 2^20 vertices.
+./build/pga_gen 20 data/kron20.bin
 ```
 
-The runner prints the graph size, the run time of one run and whether the answer
-passed the validator. Put datasets in `data/`, which Git ignores. A binary cache
-keeps the direction and weights it was saved with.
+Road and social graphs that are undirected need `--undirected` when converted.
+Every run is checked against the serial answer: exactly for BFS, shortest paths
+and components, and within an L1 distance of 1e-6 for PageRank. Run
+`./build/pga_run` without arguments for all options. Put datasets in `data/`,
+which Git ignores.
+
+Keep ranks times threads at or below the number of cores: waiting OpenMP threads
+spin, so an overloaded machine becomes very slow. If you must overload it, set
+`OMP_WAIT_POLICY=passive`.
 
 ## Layout
 
 ```
 include/pga/            public headers
-include/pga/backends/   one header per execution policy
+include/pga/backends/   one header per backend
 include/pga/algorithms/ algorithms, written once
-src/                    graph, I/O, baselines, validators
-apps/                   command-line runner
-tests/                  unit tests
+src/                    graph, I/O, partitioning, baselines, validators, AVX2
+apps/                   runners and graph generator
+tests/                  unit and MPI tests
 docs/                   design notes, proposal and slides
 ```
 
-Read [docs/design.md](docs/design.md) before writing a backend or an algorithm.
+Read [docs/design.md](docs/design.md) before changing a backend or an algorithm.
 
 ## Team
 

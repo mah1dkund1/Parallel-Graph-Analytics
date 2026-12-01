@@ -2,11 +2,11 @@
 
 ## Layers
 
-Algorithms call `enact`, which repeats operators until the frontier is empty. The
-execution policy (a tag type) selects the implementation. `backends/seq.hpp` is
-the reference: a new backend adds a tag in `policy.hpp` and provides the same
-functions for it: `make_frontier`, `make_full_frontier`, `compute`, `filter`,
-`advance_push`, `advance_pull` and `enact`.
+Algorithms call operators with a policy object. The type of the policy selects
+the backend and its fields tune it. `backends/seq.hpp` lists the operators and is
+the reference implementation. `enact` is the loop with its convergence test; it
+belongs to the backend because the asynchronous one has no supersteps and the
+MPI one must agree on termination across ranks.
 
 ## Vertex programs
 
@@ -19,50 +19,70 @@ which needs shared memory. Here a program has two halves joined by a message
 | `emit(src, w)` | owner of `src` | reads the state of `src`, returns a message |
 | `apply(dst, m)` | owner of `dst` | atomically updates `dst`, returns true if it changed |
 | `combine(a, b)` | anywhere | merges two messages for one vertex |
+| `identity()` | anywhere | neutral element of `combine` |
 | `wants(v)` | owner of `v` | pull only: can `v` still change? |
 
-Rules:
+Rules: delivery order must not matter, there is no global level counter, and
+shared state is touched only through the atomic helpers. Messages are trivially
+copyable, so MPI sends them as bytes.
 
-1. Delivery order must not matter, and there is no global level counter. The test
-   `Programs.ResultDoesNotDependOnMessageOrder` checks this for BFS and SSSP.
-2. Touch shared state only through `atomic_load`, `atomic_min` or similar.
-3. Messages must be trivially copyable, so MPI can send them as bytes.
+PageRank updates every vertex in every iteration, so it uses `compute`,
+`reduce_sum`, `sync_values` and `neighbor_sum` instead of a frontier.
 
-## Plan for MPI
+## OpenMP backend
 
-- Each rank stores the edges of the vertices it owns.
-- Vertex arrays stay full length (indexed by global id), but only owned entries
-  are valid. Algorithm code needs no index translation, at a cost of O(V) memory
-  per rank. The final answer is collected from the owners.
-- Algorithms will need one more policy hook to collect that answer, since
-  `bfs` and `sssp` currently return their local array.
-- `make_frontier` adds the source only on its owner. `enact` stops when an
-  `MPI_Allreduce` of the frontier sizes gives zero.
-- Pull needs the activity of remote sources, so the dense frontier must be
-  exchanged each superstep.
+- Each thread collects new vertices in its own buffer. A prefix sum over the
+  buffer sizes gives each thread its offset, and all threads copy at once.
+- An atomic bitmap keeps each vertex in the output frontier once.
+- Edge balancing takes a prefix sum of frontier degrees and cuts the edges into
+  equal ranges, so threads can share one high-degree vertex.
+- Pull gives each thread whole 64-bit words of the output bitmap.
+- Automatic direction switching follows Beamer et al. for BFS, which can stop at
+  the first active neighbour. Other programs read every incoming edge, so they
+  pull only when the frontier holds more than half of all edges.
+- Supersteps with little work run on one thread.
 
-## Open points for later work
+## Asynchronous backend
 
-- **Pull and BFS.** `wants` stops at the first update, which is correct only when
-  supersteps are level synchronous. SSSP pull needs `wants` to stay true.
-- **Direction switching** changes the loop, so it belongs in `enact`.
-- **PageRank** is not monotone: it should use `compute` plus pull over all
-  vertices, with `double` ranks. Backends are compared within a tolerance.
-- **Connected Components** means weakly connected: on directed graphs, labels
-  must travel along both CSR and CSC.
-- **`omp_simd`** may reuse the `omp_bsp` operators where vectorising does not pay.
-- **ThreadSanitizer** can report false races with GCC's OpenMP runtime. Clang
-  with its OpenMP runtime and the Archer tool avoids most of them.
-- **Performance counters** from `perf` may be unavailable inside WSL2.
+Threads take chunks from a first-in first-out worklist. A flag per vertex keeps
+it queued at most once; the flag is cleared before the vertex is read, so no
+update is lost. A counter of queued and running vertices detects termination.
+The worklist is protected by a mutex taken once per chunk. PageRank reuses the
+OpenMP operators.
+
+## SIMD backend
+
+AVX2 gather sums the neighbour values in PageRank, `omp simd` covers per-vertex
+loops and the filter predicate, and AVX2 skips empty words when a bitmap becomes
+a list. Sparse push and pull run the same code as `omp_bsp`.
+
+## MPI backend
+
+- Each rank stores the edges of the vertices it owns. A cached graph is read in
+  parts, so no rank holds the whole edge set.
+- Vertex arrays are full length, indexed by global id, and only owned entries are
+  valid until `collect` gathers the answer. This costs O(V) memory per rank.
+- Updates for remote vertices are merged per destination with `combine`, then
+  exchanged with `MPI_Alltoallv`.
+- `MPI_Allreduce` of the frontier sizes ends the loop.
+- PageRank exchanges the values of remote in-neighbours before each gather.
+- Only push traversal is distributed.
+
+## Deviations from the proposal
+
+- The paper-style baseline uses OpenMP threads instead of `std::for_each` with a
+  parallel execution policy, so that thread counts can be set.
+- `omp_simd` and `omp_async` share OpenMP operators where their own technique
+  does not apply.
+- ThreadSanitizer is not part of CI: it reports false races with GCC's OpenMP
+  runtime. Use Clang with its OpenMP runtime and the Archer tool.
 
 ## Correctness rules
 
-These replace or sharpen the ones in the proposal:
-
 - BFS on directed graphs: `depth(v) <= depth(u) + 1` for each edge from a reached
   `u`. "Depths differ by at most one" holds only for undirected graphs.
-- SSSP: besides "no edge can be relaxed", each reached vertex needs an incoming
-  edge that explains its distance.
+- Shortest paths: besides "no edge can be relaxed", each reached vertex needs an
+  incoming edge that explains its distance.
 - Components: ends of an edge share a label, and different components have
   different labels.
 - PageRank: the rank of vertices without outgoing edges is spread over all
