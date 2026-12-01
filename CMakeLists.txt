@@ -22,7 +22,8 @@ if(PGA_SANITIZE)
   target_link_options(pga_flags INTERFACE -fsanitize=address,undefined)
 endif()
 
-add_library(pga STATIC src/graph.cpp src/io.cpp src/generators.cpp src/baselines.cpp src/validate.cpp)
+add_library(pga STATIC src/graph.cpp src/io.cpp src/generators.cpp src/baselines.cpp
+                       src/validate.cpp)
 target_include_directories(pga PUBLIC include)
 target_link_libraries(pga PRIVATE pga_flags)
 
