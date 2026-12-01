@@ -22,3 +22,25 @@ if(PGA_SANITIZE)
   target_link_options(pga_flags INTERFACE -fsanitize=address,undefined)
 endif()
 
+add_library(pga STATIC src/graph.cpp src/generators.cpp)
+target_include_directories(pga PUBLIC include)
+target_link_libraries(pga PRIVATE pga_flags)
+
+if(PGA_BUILD_TESTS)
+  enable_testing()
+  find_package(GTest QUIET)
+  if(NOT GTest_FOUND)
+    include(FetchContent)
+    FetchContent_Declare(googletest
+      GIT_REPOSITORY https://github.com/google/googletest.git
+      GIT_TAG v1.15.2
+      GIT_SHALLOW TRUE)
+    set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+    set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
+    FetchContent_MakeAvailable(googletest)
+  endif()
+  add_executable(pga_tests tests/test_graph.cpp)
+  target_link_libraries(pga_tests PRIVATE pga pga_flags GTest::gtest_main)
+  include(GoogleTest)
+  gtest_discover_tests(pga_tests)
+endif()
