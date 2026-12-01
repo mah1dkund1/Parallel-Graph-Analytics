@@ -27,6 +27,9 @@ add_library(pga STATIC src/graph.cpp src/io.cpp src/generators.cpp src/baselines
 target_include_directories(pga PUBLIC include)
 target_link_libraries(pga PRIVATE pga_flags)
 
+add_executable(pga_run apps/pga_run.cpp)
+target_link_libraries(pga_run PRIVATE pga pga_flags)
+
 if(PGA_BUILD_TESTS)
   enable_testing()
   find_package(GTest QUIET)
