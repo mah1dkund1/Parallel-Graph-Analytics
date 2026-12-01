@@ -1,0 +1,102 @@
+// Every algorithm on every shared-memory backend, thread count and option must
+// give the serial answer.
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <vector>
+
+#include "pga/algorithms/bfs.hpp"
+#include "pga/algorithms/sssp.hpp"
+#include "pga/validate.hpp"
+#include "samples.hpp"
+
+namespace {
+
+using pga::Graph;
+using pga::vertex_t;
+namespace policy = pga::policy;
+
+const std::vector<Graph>& graphs() {
+  static const std::vector<Graph> all = test::sample_graphs();
+  return all;
+}
+
+template <class Policy>
+void expect_serial_answers(const Policy& p, int repeats = 1) {
+  for (std::size_t i = 0; i < graphs().size(); ++i) {
+    const Graph& g = graphs()[i];
+    SCOPED_TRACE("graph " + std::to_string(i));
+    for (int r = 0; r < repeats; ++r) {
+      for (vertex_t source : {vertex_t{0}, g.num_vertices() - 1}) {
+        ASSERT_EQ(pga::bfs(p, g, source), pga::baseline::bfs(g, source));
+        ASSERT_EQ(pga::sssp(p, g, source), pga::baseline::sssp(g, source));
+      }
+    }
+  }
+}
+
+TEST(Backend, Seq) { expect_serial_answers(policy::Seq{}); }
+
+class Bsp : public testing::TestWithParam<std::tuple<int, policy::Balance>> {};
+
+TEST_P(Bsp, MatchesSerial) {
+  const auto [threads, balance] = GetParam();
+  policy::OmpBsp p;
+  p.threads = threads;
+  p.balance = balance;
+  expect_serial_answers(p);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    Options, Bsp,
+    testing::Combine(testing::Values(1, 2, 8),
+                     testing::Values(policy::Balance::Vertex, policy::Balance::Edge)));
+
+TEST(Operators, PushHoldsEachActivatedVertexOnce) {
+  const Graph g = pga::gen::random(3000, 60000, 5);
+  for (auto balance : {policy::Balance::Vertex, policy::Balance::Edge}) {
+    policy::OmpBsp p;
+    p.threads = 8;
+    p.balance = balance;
+    std::vector<pga::dist_t> depth(g.num_vertices(), pga::unreached), expected = depth;
+    pga::SparseFrontier all = pga::make_full_frontier(policy::Seq{}, g);
+    pga::SparseFrontier half;
+    for (vertex_t v = 0; v < g.num_vertices(); v += 2) half.add(v);
+    for (vertex_t v : half) depth[v] = expected[v] = 0;
+    pga::BfsProgram parallel{depth.data()}, serial{expected.data()};
+    auto out = pga::advance_push(p, g, half, parallel);
+    auto reference = pga::advance_push(policy::Seq{}, g, half, serial);
+    std::sort(out.vertices().begin(), out.vertices().end());
+    std::sort(reference.vertices().begin(), reference.vertices().end());
+    EXPECT_EQ(out.vertices(), reference.vertices());
+    EXPECT_EQ(depth, expected);
+  }
+}
+
+TEST(Operators, EdgeBalancedSharesAHub) {
+  const Graph g = pga::gen::star(100000);
+  pga::Stats vertex_stats, edge_stats;
+  for (auto* stats : {&vertex_stats, &edge_stats}) {
+    policy::OmpBsp p;
+    p.threads = 4;
+    p.stats = stats;
+    p.balance = stats == &edge_stats ? policy::Balance::Edge : policy::Balance::Vertex;
+    pga::bfs(p, g, 0);
+  }
+  EXPECT_EQ(edge_stats.edges_inspected, vertex_stats.edges_inspected);
+  // One vertex owns half of all edges, so a thread that takes it does all the
+  // work of that superstep. Splitting by edges lets several threads share it.
+  EXPECT_GT(vertex_stats.imbalance(), edge_stats.imbalance());
+}
+
+TEST(Operators, FilterKeepsOrder) {
+  const Graph g = pga::gen::path(10000);
+  const auto all = pga::make_full_frontier(policy::Seq{}, g);
+  const auto even = [](vertex_t v) { return v % 2 == 0; };
+  auto expected = pga::filter(policy::Seq{}, g, all, even);
+  policy::OmpBsp bsp;
+  bsp.threads = 4;
+  EXPECT_EQ(pga::filter(bsp, g, all, even).vertices(), expected.vertices());
+}
+
+}  // namespace

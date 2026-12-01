@@ -1,0 +1,6 @@
+// Every shared-memory backend. Programs that use MPI also include mpi.hpp, before
+// the algorithm headers or after them: operators are found by argument type.
+#pragma once
+
+#include "pga/backends/omp.hpp"
+#include "pga/backends/seq.hpp"
