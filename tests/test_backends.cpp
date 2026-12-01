@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <vector>
 
 #include "pga/algorithms/bfs.hpp"
@@ -59,6 +60,15 @@ class Bsp : public testing::TestWithParam<std::tuple<int, policy::Balance, polic
 TEST_P(Bsp, MatchesSerial) {
   const auto [threads, balance, direction] = GetParam();
   policy::OmpBsp p;
+  p.threads = threads;
+  p.balance = balance;
+  p.direction = direction;
+  expect_serial_answers(p);
+}
+
+TEST_P(Bsp, SimdMatchesSerial) {
+  const auto [threads, balance, direction] = GetParam();
+  policy::OmpSimd p;
   p.threads = threads;
   p.balance = balance;
   p.direction = direction;
@@ -144,7 +154,32 @@ TEST(Operators, FilterKeepsOrder) {
   auto expected = pga::filter(policy::Seq{}, g, all, even);
   policy::OmpBsp bsp;
   bsp.threads = 4;
+  policy::OmpSimd vectorised;
+  vectorised.threads = 4;
   EXPECT_EQ(pga::filter(bsp, g, all, even).vertices(), expected.vertices());
+  EXPECT_EQ(pga::filter(vectorised, g, all, even).vertices(), expected.vertices());
+}
+
+TEST(Simd, GatherSumMatchesScalar) {
+  std::vector<double> values(1000);
+  std::iota(values.begin(), values.end(), 0.5);
+  std::vector<vertex_t> ids;
+  for (std::size_t count = 0; count < 100; ++count) {
+    const double expected = pga::omp::scalar_sum(values.data(), ids.data(), ids.size());
+    if (pga::simd::has_avx2()) {
+      EXPECT_DOUBLE_EQ(pga::simd::gather_sum_avx2(values.data(), ids.data(), ids.size()),
+                       expected);
+    }
+    ids.push_back(static_cast<vertex_t>((count * 37) % values.size()));
+  }
+}
+
+TEST(Simd, BitmapToListMatchesScalar) {
+  for (vertex_t n : {1u, 64u, 255u, 1000u, 100000u}) {
+    pga::DenseFrontier dense(n);
+    for (vertex_t v = 0; v < n; v += 1 + v / 7) dense.add(v);
+    EXPECT_EQ(pga::simd::sparse_from(dense, 4).vertices(), pga::to_sparse(dense).vertices());
+  }
 }
 
 }  // namespace

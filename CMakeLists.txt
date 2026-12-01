@@ -31,7 +31,7 @@ if(PGA_TSAN)
 endif()
 
 add_library(pga STATIC src/graph.cpp src/io.cpp src/cache.cpp src/partition.cpp
-                       src/generators.cpp src/baselines.cpp src/validate.cpp)
+                       src/generators.cpp src/baselines.cpp src/validate.cpp src/simd.cpp)
 target_include_directories(pga PUBLIC include)
 target_link_libraries(pga PUBLIC OpenMP::OpenMP_CXX PRIVATE pga_flags)
 
