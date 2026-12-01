@@ -37,20 +37,23 @@ void expect_serial_answers(const Policy& p, int repeats = 1) {
 
 TEST(Backend, Seq) { expect_serial_answers(policy::Seq{}); }
 
-class Bsp : public testing::TestWithParam<std::tuple<int, policy::Balance>> {};
+class Bsp : public testing::TestWithParam<std::tuple<int, policy::Balance, policy::Direction>> {};
 
 TEST_P(Bsp, MatchesSerial) {
-  const auto [threads, balance] = GetParam();
+  const auto [threads, balance, direction] = GetParam();
   policy::OmpBsp p;
   p.threads = threads;
   p.balance = balance;
+  p.direction = direction;
   expect_serial_answers(p);
 }
 
 INSTANTIATE_TEST_SUITE_P(
     Options, Bsp,
     testing::Combine(testing::Values(1, 2, 8),
-                     testing::Values(policy::Balance::Vertex, policy::Balance::Edge)));
+                     testing::Values(policy::Balance::Vertex, policy::Balance::Edge),
+                     testing::Values(policy::Direction::Push, policy::Direction::Pull,
+                                     policy::Direction::Auto)));
 
 TEST(Operators, PushHoldsEachActivatedVertexOnce) {
   const Graph g = pga::gen::random(3000, 60000, 5);
@@ -87,6 +90,20 @@ TEST(Operators, EdgeBalancedSharesAHub) {
   // One vertex owns half of all edges, so a thread that takes it does all the
   // work of that superstep. Splitting by edges lets several threads share it.
   EXPECT_GT(vertex_stats.imbalance(), edge_stats.imbalance());
+}
+
+TEST(Operators, DirectionSwitchingSkipsEdges) {
+  const Graph g = pga::gen::random(20000, 400000, 3, false);
+  pga::Stats push, automatic;
+  policy::OmpBsp p;
+  p.threads = 4;
+  p.stats = &push;
+  pga::bfs(p, g, 0);
+  p.stats = &automatic;
+  p.direction = policy::Direction::Auto;
+  pga::bfs(p, g, 0);
+  EXPECT_GT(automatic.pull_supersteps, 0u);
+  EXPECT_LT(automatic.edges_inspected, push.edges_inspected);
 }
 
 TEST(Operators, FilterKeepsOrder) {

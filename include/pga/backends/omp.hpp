@@ -1,11 +1,12 @@
 // Bulk synchronous OpenMP backend: lock-free output frontier, vertex or edge
-// balanced push.
+// balanced push, pull, and direction switching.
 #pragma once
 
 #include <omp.h>
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <concepts>
 #include <cstring>
 #include <utility>
@@ -267,10 +268,140 @@ SparseFrontier advance_push(const policy::OmpBsp& p, const Graph& g, const Spars
   return omp::push(p, g, in, program, added);
 }
 
+// Each thread owns whole 64-bit words of the output bitmap, so writes to it need
+// no atomics, and each vertex is updated by one thread only.
+template <PullProgram P>
+DenseFrontier advance_pull(const policy::OmpBsp& p, const Graph& g, const DenseFrontier& in,
+                           P& program) {
+  ScopedTimer timer(p.stats ? &p.stats->advance_seconds : nullptr);
+  const int threads = omp::team_size(p.threads);
+  DenseFrontier out(g.num_vertices());
+  omp::Work work(threads);
+  const std::size_t words = out.words().size();
+#pragma omp parallel num_threads(threads)
+  {
+    std::uint64_t inspected = 0;
+#pragma omp for schedule(dynamic, 16) nowait
+    for (std::size_t word = 0; word < words; ++word) {
+      const vertex_t first = static_cast<vertex_t>(word * 64);
+      const vertex_t last = static_cast<vertex_t>(
+          std::min<std::uint64_t>(g.num_vertices(), std::uint64_t{first} + 64));
+      for (vertex_t dst = first; dst < last; ++dst) {
+        const auto gather = [&](const Adjacency& edges) {
+          for (edge_t e = edges.offsets[dst];
+               e < edges.offsets[dst + 1] && program.wants(dst); ++e) {
+            const vertex_t src = edges.targets[e];
+            ++inspected;
+            if (in.contains(src) && program.apply(dst, program.emit(src, edges.weights[e]))) {
+              out.add(dst);
+            }
+          }
+        };
+        gather(g.in());
+        if (is_bidirectional<P>() && g.directed()) gather(g.out());
+      }
+    }
+    work.add(inspected);
+  }
+  work.record(p.stats, threads > 1);
+  return out;
+}
+
+namespace omp {
+
+inline DenseFrontier dense_from(const SparseFrontier& in, vertex_t n, int threads) {
+  DenseFrontier out(n);
+#pragma omp parallel for num_threads(threads) if (in.size() > serial_work) schedule(static)
+  for (std::size_t i = 0; i < in.size(); ++i) {
+    const vertex_t v = in[i];
+    std::atomic_ref<std::uint64_t>(out.words()[v / 64])
+        .fetch_or(std::uint64_t{1} << (v % 64), std::memory_order_relaxed);
+  }
+  return out;
+}
+
+inline SparseFrontier sparse_from(const DenseFrontier& in, int threads) {
+  SparseFrontier out;
+  Concatenator<vertex_t> concatenate(threads);
+  const auto& words = in.words();
+#pragma omp parallel num_threads(threads)
+  {
+    std::vector<vertex_t> local;
+#pragma omp for schedule(static) nowait
+    for (std::size_t i = 0; i < words.size(); ++i) {
+      for (std::uint64_t word = words[i]; word != 0; word &= word - 1) {
+        local.push_back(static_cast<vertex_t>(i * 64 + std::countr_zero(word)));
+      }
+    }
+    concatenate.merge(local, out.vertices());
+  }
+  return out;
+}
+
+}  // namespace omp
+
+// Dense to sparse conversion for the loop below. OmpSimd overloads it.
+inline SparseFrontier to_frontier(const policy::OmpBsp& p, const DenseFrontier& in) {
+  return omp::sparse_from(in, omp::team_size(p.threads));
+}
+
+// A template over the policy type, so that overloads for derived policies
+// (OmpSimd) are chosen inside the loop.
 template <std::derived_from<policy::OmpBsp> Policy, VertexProgram P>
 std::size_t enact(const Policy& p, const Graph& g, SparseFrontier frontier, P& program) {
+  using policy::Direction;
+  const int threads = omp::team_size(p.threads);
   omp::AtomicBits added(g.num_vertices());
   std::size_t supersteps = 0;
+
+  if constexpr (PullProgram<P>) {
+    if (p.direction != Direction::Push) {
+      const edge_t total_edges =
+          g.num_edges() * (is_bidirectional<P>() && g.directed() ? 2 : 1);
+      edge_t unexplored = total_edges;
+      bool pulling = false;
+      DenseFrontier dense(g.num_vertices());
+      std::size_t active = frontier.size();
+      std::size_t previous = 0;
+      while (active != 0) {
+        bool want_pull = p.direction == Direction::Pull;
+        if (p.direction == Direction::Auto) {
+          if (pulling) {
+            // Stay while the frontier is large or still growing.
+            want_pull = active >= static_cast<double>(g.num_vertices()) / p.beta ||
+                        active > previous;
+          } else {
+            const edge_t frontier_edges = omp::edge_prefix<P>(g, frontier, threads).back();
+            // Pull skips most edges only when it can stop early. Otherwise it reads
+            // every edge, so it must beat a push over half of them.
+            want_pull = has_early_exit<P>()
+                            ? static_cast<double>(frontier_edges) >
+                                  static_cast<double>(unexplored) / p.alpha
+                            : frontier_edges > total_edges / 2;
+            unexplored -= std::min(unexplored, frontier_edges);
+          }
+        }
+        if (want_pull && !pulling) dense = omp::dense_from(frontier, g.num_vertices(), threads);
+        if (!want_pull && pulling) frontier = to_frontier(p, dense);
+        pulling = want_pull;
+        previous = active;
+        if (pulling) {
+          dense = advance_pull(p, g, dense, program);
+          active = dense.size();
+          if (p.stats) {
+            ++p.stats->pull_supersteps;
+            p.stats->activations += active;
+          }
+        } else {
+          frontier = omp::push(p, g, frontier, program, added);
+          active = frontier.size();
+        }
+        ++supersteps;
+      }
+      if (p.stats) p.stats->supersteps += supersteps;
+      return supersteps;
+    }
+  }
 
   for (; !frontier.empty(); ++supersteps) {
     frontier = omp::push(p, g, frontier, program, added);
