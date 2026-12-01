@@ -72,6 +72,20 @@ INSTANTIATE_TEST_SUITE_P(
                      testing::Values(policy::Direction::Push, policy::Direction::Pull,
                                      policy::Direction::Auto)));
 
+class Async : public testing::TestWithParam<std::tuple<int, std::size_t>> {};
+
+// Repeated, because the order of asynchronous updates differs between runs.
+TEST_P(Async, MatchesSerial) {
+  policy::OmpAsync p;
+  p.threads = std::get<0>(GetParam());
+  p.chunk = std::get<1>(GetParam());
+  expect_serial_answers(p, 5);
+}
+
+INSTANTIATE_TEST_SUITE_P(Options, Async,
+                         testing::Combine(testing::Values(1, 3, 8),
+                                          testing::Values(std::size_t{1}, std::size_t{128})));
+
 TEST(Operators, PushHoldsEachActivatedVertexOnce) {
   const Graph g = pga::gen::random(3000, 60000, 5);
   for (auto balance : {policy::Balance::Vertex, policy::Balance::Edge}) {

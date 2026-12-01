@@ -2,6 +2,7 @@
 // the algorithm headers or after them: operators are found by argument type.
 #pragma once
 
+#include "pga/backends/async.hpp"
 #include "pga/backends/mutex.hpp"
 #include "pga/backends/omp.hpp"
 #include "pga/backends/seq.hpp"
