@@ -410,6 +410,59 @@ std::size_t enact(const Policy& p, const Graph& g, SparseFrontier frontier, P& p
   return supersteps;
 }
 
+// Dense gather. Vertices are split into chunks holding equal numbers of edges.
+// `kernel(values, ids, count)` returns the sum of values[ids[0..count)].
+namespace omp {
+
+template <class Kernel>
+void gather_sum(const policy::OmpBsp& p, const Graph& g, const std::vector<double>& value,
+                std::vector<double>& sum, Kernel kernel) {
+  ScopedTimer timer(p.stats ? &p.stats->advance_seconds : nullptr);
+  const int threads = team_size(p.threads);
+  const Adjacency& in = g.in();
+  const std::size_t n = g.num_vertices();
+  const std::size_t chunks = static_cast<std::size_t>(threads) * 16;
+  std::vector<std::size_t> bound(chunks + 1, 0);
+  for (std::size_t c = 1; c < chunks; ++c) {
+    if (p.balance == policy::Balance::Edge) {
+      const edge_t target = in.num_edges() * c / chunks;
+      bound[c] = static_cast<std::size_t>(
+          std::lower_bound(in.offsets.begin(), in.offsets.end() - 1, target) - in.offsets.begin());
+    } else {
+      bound[c] = n * c / chunks;
+    }
+  }
+  bound[chunks] = n;
+  Work work(threads);
+#pragma omp parallel num_threads(threads)
+  {
+    std::uint64_t inspected = 0;
+#pragma omp for schedule(dynamic, 1) nowait
+    for (std::size_t c = 0; c < chunks; ++c) {
+      for (std::size_t v = bound[c]; v < bound[c + 1]; ++v) {
+        const auto neighbors = in.neighbors(static_cast<vertex_t>(v));
+        sum[v] = kernel(value.data(), neighbors.data(), neighbors.size());
+        inspected += neighbors.size();
+      }
+    }
+    work.add(inspected);
+  }
+  work.record(p.stats, threads > 1);
+}
+
+inline double scalar_sum(const double* values, const vertex_t* ids, std::size_t count) {
+  double total = 0;
+  for (std::size_t i = 0; i < count; ++i) total += values[ids[i]];
+  return total;
+}
+
+}  // namespace omp
+
+inline void neighbor_sum(const policy::OmpBsp& p, const Graph& g, const std::vector<double>& value,
+                         std::vector<double>& sum) {
+  omp::gather_sum(p, g, value, sum, omp::scalar_sum);
+}
+
 template <class T>
 void sync_values(const policy::OmpBsp&, const Graph&, std::vector<T>&) {}
 template <class T>
