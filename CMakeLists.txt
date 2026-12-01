@@ -13,6 +13,7 @@ option(PGA_BUILD_TESTS "Build the unit tests" ON)
 option(PGA_SANITIZE "Build with AddressSanitizer and UBSan" OFF)
 option(PGA_WERROR "Treat warnings as errors" OFF)
 
+option(PGA_MPI "Build the MPI backend if MPI is available" ON)
 option(PGA_TSAN "Build with ThreadSanitizer" OFF)
 
 find_package(OpenMP REQUIRED)
@@ -38,6 +39,13 @@ target_link_libraries(pga PUBLIC OpenMP::OpenMP_CXX PRIVATE pga_flags)
 add_executable(pga_run apps/pga_run.cpp)
 target_link_libraries(pga_run PRIVATE pga pga_flags)
 
+if(PGA_MPI)
+  find_package(MPI COMPONENTS CXX)
+endif()
+if(NOT MPI_CXX_FOUND)
+  message(STATUS "MPI backend: not built")
+endif()
+
 if(PGA_BUILD_TESTS)
   enable_testing()
   find_package(GTest QUIET)
@@ -56,4 +64,19 @@ if(PGA_BUILD_TESTS)
   target_link_libraries(pga_tests PRIVATE pga pga_flags GTest::gtest_main)
   include(GoogleTest)
   gtest_discover_tests(pga_tests PROPERTIES TIMEOUT 600 DISCOVERY_TIMEOUT 60)
+
+  # Open MPI can crash inside MPI_Init under AddressSanitizer, even in an empty
+  # program, so the MPI tests are left out of that build.
+  if(MPI_CXX_FOUND AND NOT PGA_SANITIZE)
+    add_executable(pga_mpi_tests tests/test_mpi.cpp)
+    target_link_libraries(pga_mpi_tests PRIVATE pga pga_flags MPI::MPI_CXX)
+    foreach(ranks 1 2 3 4 7)
+      add_test(NAME mpi_${ranks}_ranks
+               COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} ${ranks}
+                       --oversubscribe --bind-to none $<TARGET_FILE:pga_mpi_tests>)
+      # The tests may run more threads than there are cores: waiting threads must sleep.
+      set_tests_properties(mpi_${ranks}_ranks PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE
+                           ENVIRONMENT "OMP_WAIT_POLICY=passive")
+    endforeach()
+  endif()
 endif()
