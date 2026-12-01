@@ -50,6 +50,10 @@ void expect_serial_answers(const Policy& p, int repeats = 1) {
 
 TEST(Backend, Seq) { expect_serial_answers(policy::Seq{}); }
 
+TEST(Backend, PaperMutex) {
+  for (int threads : {1, 4}) expect_serial_answers(policy::PaperMutex{threads, nullptr});
+}
+
 class Bsp : public testing::TestWithParam<std::tuple<int, policy::Balance, policy::Direction>> {};
 
 TEST_P(Bsp, MatchesSerial) {
