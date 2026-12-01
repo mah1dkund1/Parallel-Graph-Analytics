@@ -13,6 +13,8 @@ option(PGA_BUILD_TESTS "Build the unit tests" ON)
 option(PGA_SANITIZE "Build with AddressSanitizer and UBSan" OFF)
 option(PGA_WERROR "Treat warnings as errors" OFF)
 
+option(PGA_TSAN "Build with ThreadSanitizer" OFF)
+
 add_library(pga_flags INTERFACE)
 target_compile_options(pga_flags INTERFACE -Wall -Wextra -Wpedantic -Wshadow
                        $<$<BOOL:${PGA_WERROR}>:-Werror>)
@@ -21,9 +23,13 @@ if(PGA_SANITIZE)
                          -fno-omit-frame-pointer)
   target_link_options(pga_flags INTERFACE -fsanitize=address,undefined)
 endif()
+if(PGA_TSAN)
+  target_compile_options(pga_flags INTERFACE -fsanitize=thread -g)
+  target_link_options(pga_flags INTERFACE -fsanitize=thread)
+endif()
 
-add_library(pga STATIC src/graph.cpp src/io.cpp src/generators.cpp src/baselines.cpp
-                       src/validate.cpp)
+add_library(pga STATIC src/graph.cpp src/io.cpp src/cache.cpp src/partition.cpp
+                       src/generators.cpp src/baselines.cpp src/validate.cpp)
 target_include_directories(pga PUBLIC include)
 target_link_libraries(pga PRIVATE pga_flags)
 
@@ -43,8 +49,9 @@ if(PGA_BUILD_TESTS)
     set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
     FetchContent_MakeAvailable(googletest)
   endif()
-  add_executable(pga_tests tests/test_graph.cpp tests/test_algorithms.cpp)
+  add_executable(pga_tests tests/test_graph.cpp tests/test_algorithms.cpp
+                           tests/test_partition.cpp)
   target_link_libraries(pga_tests PRIVATE pga pga_flags GTest::gtest_main)
   include(GoogleTest)
-  gtest_discover_tests(pga_tests)
+  gtest_discover_tests(pga_tests PROPERTIES TIMEOUT 600 DISCOVERY_TIMEOUT 60)
 endif()

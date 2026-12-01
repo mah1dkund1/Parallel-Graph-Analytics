@@ -1,7 +1,6 @@
 #include "pga/io.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cctype>
 #include <charconv>
 #include <cmath>
@@ -14,7 +13,6 @@
 namespace pga {
 namespace {
 
-constexpr std::array<char, 8> magic{'P', 'G', 'A', 'C', 'S', 'R', '0', '1'};
 // Largest usable id: ids and the vertex count must both fit in vertex_t.
 constexpr std::uint64_t max_id = std::numeric_limits<vertex_t>::max() - 1;
 
@@ -36,19 +34,6 @@ weight_t to_weight(std::uint64_t value) {
     fail("edge weights must be positive 32-bit integers");
   }
   return static_cast<weight_t>(value);
-}
-
-template <class T>
-void write_array(std::ofstream& file, const std::vector<T>& values) {
-  file.write(reinterpret_cast<const char*>(values.data()),
-             static_cast<std::streamsize>(values.size() * sizeof(T)));
-}
-
-template <class T>
-void read_array(std::ifstream& file, std::vector<T>& values, std::size_t count) {
-  values.resize(count);
-  file.read(reinterpret_cast<char*>(values.data()),
-            static_cast<std::streamsize>(count * sizeof(T)));
 }
 
 }  // namespace
@@ -111,52 +96,6 @@ Graph read_matrix_market(std::istream& in, BuildOptions options) {
   }
   if (read != entries) fail("Matrix Market file ends early");
   return Graph::from_edges(static_cast<vertex_t>(n), std::move(edges), options);
-}
-
-void save_binary(const Graph& g, const std::string& path) {
-  std::ofstream file(path, std::ios::binary);
-  if (!file) fail("cannot write " + path);
-  const std::uint64_t n = g.num_vertices();
-  const std::uint64_t m = g.num_edges();
-  const std::uint8_t directed = g.directed() ? 1 : 0;
-  file.write(magic.data(), magic.size());
-  file.write(reinterpret_cast<const char*>(&n), sizeof n);
-  file.write(reinterpret_cast<const char*>(&m), sizeof m);
-  file.write(reinterpret_cast<const char*>(&directed), sizeof directed);
-  write_array(file, g.out().offsets);
-  write_array(file, g.out().targets);
-  write_array(file, g.out().weights);
-  file.flush();
-  if (!file) fail("error while writing " + path);
-}
-
-Graph load_binary(const std::string& path) {
-  std::ifstream file(path, std::ios::binary | std::ios::ate);
-  if (!file) fail("cannot open " + path);
-  const auto size = static_cast<std::uint64_t>(file.tellg());
-  file.seekg(0);
-
-  std::array<char, 8> found{};
-  std::uint64_t n = 0, m = 0;
-  std::uint8_t directed = 0;
-  file.read(found.data(), found.size());
-  file.read(reinterpret_cast<char*>(&n), sizeof n);
-  file.read(reinterpret_cast<char*>(&m), sizeof m);
-  file.read(reinterpret_cast<char*>(&directed), sizeof directed);
-  if (!file || found != magic) fail(path + " is not a graph cache file");
-  // Check the size before allocating, so a damaged header cannot ask for huge arrays.
-  constexpr std::uint64_t header = 8 + 8 + 8 + 1;
-  const std::uint64_t per_edge = sizeof(vertex_t) + sizeof(weight_t);
-  if (n > max_id || m > size / per_edge ||
-      size != header + (n + 1) * sizeof(edge_t) + m * per_edge) {
-    fail(path + " is truncated or corrupt");
-  }
-  Adjacency out;
-  read_array(file, out.offsets, n + 1);
-  read_array(file, out.targets, m);
-  read_array(file, out.weights, m);
-  if (!file) fail("error while reading " + path);
-  return Graph::from_csr(std::move(out), directed != 0);
 }
 
 Graph load_graph(const std::string& path, const BuildOptions& options) {

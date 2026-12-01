@@ -105,16 +105,24 @@ Graph Graph::from_edges(vertex_t num_vertices, std::vector<Edge> edges,
   return from_csr(std::move(out), !options.symmetrize);
 }
 
-Graph Graph::from_csr(Adjacency out, bool directed) {
-  const bool consistent = !out.offsets.empty() && out.offsets.front() == 0 &&
-                          std::is_sorted(out.offsets.begin(), out.offsets.end()) &&
-                          out.offsets.back() == out.targets.size() &&
-                          out.targets.size() == out.weights.size();
+namespace {
+
+void check_adjacency(const Adjacency& a) {
+  const bool consistent = !a.offsets.empty() && a.offsets.front() == 0 &&
+                          std::is_sorted(a.offsets.begin(), a.offsets.end()) &&
+                          a.offsets.back() == a.targets.size() &&
+                          a.targets.size() == a.weights.size();
   if (!consistent) throw std::invalid_argument("inconsistent CSR arrays");
-  const vertex_t n = out.num_vertices();
-  if (std::any_of(out.targets.begin(), out.targets.end(), [n](vertex_t v) { return v >= n; })) {
+  const vertex_t n = a.num_vertices();
+  if (std::any_of(a.targets.begin(), a.targets.end(), [n](vertex_t v) { return v >= n; })) {
     throw std::invalid_argument("CSR target is not a vertex of the graph");
   }
+}
+
+}  // namespace
+
+Graph Graph::from_csr(Adjacency out, bool directed) {
+  check_adjacency(out);
   Graph g;
   g.directed_ = directed;
   g.out_ = std::move(out);
@@ -122,19 +130,41 @@ Graph Graph::from_csr(Adjacency out, bool directed) {
   return g;
 }
 
-Graph with_random_weights(const Graph& g, std::uint64_t seed, weight_t max_weight) {
-  if (max_weight == 0) throw std::invalid_argument("max_weight must be at least 1");
-  Adjacency out = g.out();
-  for (vertex_t u = 0; u < out.num_vertices(); ++u) {
-    for (edge_t e = out.offsets[u]; e < out.offsets[u + 1]; ++e) {
-      vertex_t a = u;
-      vertex_t b = out.targets[e];
-      if (!g.directed() && a > b) std::swap(a, b);
-      const std::uint64_t key = (static_cast<std::uint64_t>(a) << 32) | b;
-      out.weights[e] = static_cast<weight_t>(1 + mix(key ^ mix(seed)) % max_weight);
+Graph Graph::from_parts(Adjacency out, Adjacency in, bool directed) {
+  check_adjacency(out);
+  if (directed) {
+    check_adjacency(in);
+    if (in.num_vertices() != out.num_vertices()) {
+      throw std::invalid_argument("CSR and CSC disagree on the vertex count");
     }
+  } else if (in.num_edges() != 0) {
+    throw std::invalid_argument("an undirected graph stores a single adjacency");
   }
-  return Graph::from_csr(std::move(out), g.directed());
+  Graph g;
+  g.directed_ = directed;
+  g.out_ = std::move(out);
+  if (directed) g.in_ = std::move(in);
+  return g;
+}
+
+Graph with_random_weights(Graph g, std::uint64_t seed, weight_t max_weight) {
+  if (max_weight == 0) throw std::invalid_argument("max_weight must be at least 1");
+  const bool directed = g.directed_;
+  const auto assign = [&](Adjacency& a, bool incoming) {
+    for (vertex_t v = 0; v < a.num_vertices(); ++v) {
+      for (edge_t e = a.offsets[v]; e < a.offsets[v + 1]; ++e) {
+        vertex_t src = v;
+        vertex_t dst = a.targets[e];
+        if (incoming) std::swap(src, dst);
+        if (!directed && src > dst) std::swap(src, dst);
+        const std::uint64_t key = (static_cast<std::uint64_t>(src) << 32) | dst;
+        a.weights[e] = static_cast<weight_t>(1 + mix(key ^ mix(seed)) % max_weight);
+      }
+    }
+  };
+  assign(g.out_, false);
+  if (directed) assign(g.in_, true);
+  return g;
 }
 
 }  // namespace pga

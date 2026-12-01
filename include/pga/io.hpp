@@ -5,6 +5,7 @@
 #include <string>
 
 #include "pga/graph.hpp"
+#include "pga/partition.hpp"
 
 namespace pga {
 
@@ -19,6 +20,14 @@ Graph read_matrix_market(std::istream& in, BuildOptions options = {});
 
 void save_binary(const Graph& g, const std::string& path);
 Graph load_binary(const std::string& path);
+
+struct PartitionedGraph {
+  Graph graph;  // only the edges of the vertices this part owns
+  Partition partition;
+};
+// Reads one part of a cached graph without loading the other parts' edges.
+PartitionedGraph load_binary_partition(const std::string& path, PartitionKind kind, int parts,
+                                       int part);
 
 // Chooses the reader from the extension: .mtx, .bin, otherwise edge list.
 Graph load_graph(const std::string& path, const BuildOptions& options = {});

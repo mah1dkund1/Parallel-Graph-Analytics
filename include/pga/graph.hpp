@@ -49,8 +49,13 @@ class Graph {
   static Graph from_edges(vertex_t num_vertices, std::vector<Edge> edges,
                           const BuildOptions& options = {});
 
-  // Rebuilds a graph from an outgoing CSR (used by the binary cache).
+  // Rebuilds a graph from an outgoing CSR, computing the CSC if directed.
   static Graph from_csr(Adjacency out, bool directed);
+
+  // Takes both halves as they are (binary cache and MPI partitions). A partition
+  // keeps every vertex but only the edges of the vertices it owns, so out and in
+  // need not mirror each other. `in` must be empty when the graph is undirected.
+  static Graph from_parts(Adjacency out, Adjacency in, bool directed);
 
   vertex_t num_vertices() const { return out_.num_vertices(); }
   edge_t num_edges() const { return out_.num_edges(); }  // stored arcs
@@ -61,6 +66,8 @@ class Graph {
   const Adjacency& in() const { return directed_ ? in_ : out_; }
 
  private:
+  friend Graph with_random_weights(Graph g, std::uint64_t seed, weight_t max_weight);
+
   Adjacency out_;
   Adjacency in_;  // empty when undirected
   bool directed_ = true;
@@ -69,6 +76,7 @@ class Graph {
 // Replaces every weight with a pseudo-random integer in [1, max_weight]. The
 // weight depends only on (seed, src, dst), so every backend and every MPI rank
 // gets the same value. Undirected graphs get the same weight in both directions.
-Graph with_random_weights(const Graph& g, std::uint64_t seed = 42, weight_t max_weight = 255);
+// Pass an rvalue to reuse the arrays instead of copying a large graph.
+Graph with_random_weights(Graph g, std::uint64_t seed = 42, weight_t max_weight = 255);
 
 }  // namespace pga
