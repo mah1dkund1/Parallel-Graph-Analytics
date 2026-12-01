@@ -1,10 +1,15 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstdio>
+#include <fstream>
+#include <sstream>
 #include <string>
 #include <vector>
 
+#include "pga/frontier.hpp"
 #include "pga/generators.hpp"
+#include "pga/io.hpp"
 
 namespace {
 
@@ -64,6 +69,64 @@ TEST(Weights, DeterministicInRangeAndSymmetric) {
       ASSERT_EQ(a.out().edge_weights(targets[i])[j], w);
     }
   }
+}
+
+TEST(Io, EdgeList) {
+  std::istringstream text("# comment\n0 1\r\n\n1\t2 8\n");
+  const Graph g = pga::read_edge_list(text);
+  EXPECT_EQ(g.num_vertices(), 3u);
+  EXPECT_EQ(g.out().edge_weights(1)[0], 8u);
+}
+
+TEST(Io, EdgeListErrors) {
+  for (const char* bad : {"0\n", "0 x\n", "-1 2\n", "0 1 0\n", "0 4294967295\n"}) {
+    std::istringstream text(bad);
+    EXPECT_THROW(pga::read_edge_list(text), std::runtime_error) << bad;
+  }
+}
+
+TEST(Io, MatrixMarketSymmetricPattern) {
+  std::istringstream text(
+      "%%MatrixMarket matrix coordinate pattern symmetric\n% c\n3 3 2\n2 1\n3 2\n");
+  const Graph g = pga::read_matrix_market(text);
+  EXPECT_FALSE(g.directed());
+  EXPECT_EQ(g.num_edges(), 4u);
+}
+
+TEST(Io, MatrixMarketIntegerGeneral) {
+  std::istringstream text("%%MatrixMarket matrix coordinate integer general\n2 2 1\n1 2 6\n");
+  const Graph g = pga::read_matrix_market(text);
+  EXPECT_TRUE(g.directed());
+  EXPECT_EQ(g.out().edge_weights(0)[0], 6u);
+}
+
+TEST(Io, MatrixMarketTruncated) {
+  std::istringstream text("%%MatrixMarket matrix coordinate pattern general\n3 3 2\n1 2\n");
+  EXPECT_THROW(pga::read_matrix_market(text), std::runtime_error);
+}
+
+TEST(Io, BinaryRoundTripAndCorruption) {
+  const std::string path = testing::TempDir() + "pga_cache_test.bin";
+  for (bool directed : {true, false}) {
+    const Graph g = pga::gen::random(100, 400, 7, directed);
+    pga::save_binary(g, path);
+    const Graph h = pga::load_graph(path);
+    EXPECT_EQ(g.directed(), h.directed());
+    EXPECT_EQ(g.out(), h.out());
+    EXPECT_EQ(g.in(), h.in());
+  }
+  std::ofstream(path, std::ios::binary | std::ios::app) << "x";
+  EXPECT_THROW(pga::load_binary(path), std::runtime_error);
+  std::remove(path.c_str());
+}
+
+TEST(Frontier, ConvertsBetweenForms) {
+  const pga::SparseFrontier sparse({129, 0, 63, 64, 0});
+  const pga::DenseFrontier dense = pga::to_dense(sparse, 130);
+  EXPECT_EQ(dense.size(), 4u);
+  EXPECT_TRUE(dense.contains(64));
+  EXPECT_FALSE(dense.contains(65));
+  EXPECT_EQ(pga::to_sparse(dense).vertices(), (std::vector<vertex_t>{0, 63, 64, 129}));
 }
 
 }  // namespace
