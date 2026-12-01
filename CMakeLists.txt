@@ -38,11 +38,16 @@ target_link_libraries(pga PUBLIC OpenMP::OpenMP_CXX PRIVATE pga_flags)
 
 add_executable(pga_run apps/pga_run.cpp)
 target_link_libraries(pga_run PRIVATE pga pga_flags)
+add_executable(pga_gen apps/pga_gen.cpp)
+target_link_libraries(pga_gen PRIVATE pga pga_flags)
 
 if(PGA_MPI)
   find_package(MPI COMPONENTS CXX)
 endif()
-if(NOT MPI_CXX_FOUND)
+if(MPI_CXX_FOUND)
+  add_executable(pga_mpi apps/pga_mpi.cpp)
+  target_link_libraries(pga_mpi PRIVATE pga pga_flags MPI::MPI_CXX)
+else()
   message(STATUS "MPI backend: not built")
 endif()
 
