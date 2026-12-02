@@ -75,7 +75,10 @@ the published ones, and stores seeded weights from 1 to 255. The experiment scri
 one suite per hypothesis (`h1`..`h7`) plus `weak` for MPI weak scaling. It writes one CSV
 file per suite and a `machine.txt` with the hardware and software used, skips runs that
 are already in the CSV, and pins OpenMP threads. PageRank always runs 20 iterations.
-Thread counts above the number of CPUs are skipped, so the same command works on a
+Before every run it times a small fixed workload on all CPUs; if the machine is more
+than 25% slower than its idle reference (another program is running), it waits up to
+three minutes and then skips the run and logs it in `busy.log`, so noisy numbers never
+reach the CSV. Run the same command again later to fill the gaps. Thread counts above the number of CPUs are skipped, so the same command works on a
 laptop and on a bigger lab machine.
 
 Keep ranks times threads at or below the number of cores: waiting OpenMP threads

@@ -23,6 +23,8 @@ Examples:
 import argparse
 import csv
 import datetime
+import json
+import multiprocessing
 import os
 import platform
 import shutil
@@ -51,6 +53,29 @@ def cpu_counts():
     return logical, physical
 
 
+def _spin(_):
+    """A fixed amount of integer work. Its duration tells how much CPU this process gets."""
+    start = time.perf_counter()
+    total = 0
+    for i in range(1_500_000):
+        total += i * i % 7
+    return time.perf_counter() - start
+
+
+def probe(workers):
+    """Time of the slowest of `workers` processes doing the same work in parallel, best of 3.
+
+    Other programs on the machine (also on the Windows side of WSL) slow this down, so the
+    ratio to the best time ever seen measures how busy the machine is.
+    """
+    best = None
+    with multiprocessing.Pool(workers) as pool:
+        for _ in range(3):
+            slowest = max(pool.map(_spin, range(workers), chunksize=1))
+            best = slowest if best is None else min(best, slowest)
+    return best
+
+
 class Runner:
     def __init__(self, args):
         self.args = args
@@ -61,6 +86,15 @@ class Runner:
         self.failures = 0
         self.ran = 0
         self.skipped = 0
+        self.busy = 0
+        # Best probe time ever seen on this machine: the idle reference. It is kept in the
+        # results folder, so a later run on a busy machine still compares with an idle one.
+        self.baseline_path = os.path.join(args.out, "probe_baseline.json")
+        try:
+            with open(self.baseline_path) as f:
+                self.baseline = json.load(f)["seconds"]
+        except (OSError, ValueError, KeyError):
+            self.baseline = None
 
     # --- bookkeeping ------------------------------------------------------------
     def dataset_path(self, name):
@@ -93,6 +127,34 @@ class Runner:
             env["OMP_PROC_BIND"] = "close"
             env["OMP_PLACES"] = "cores" if threads <= self.physical else "threads"
         return env
+
+    def wait_until_quiet(self, workers, label):
+        """Returns True when the machine is quiet enough to measure with `workers` CPUs."""
+        if self.args.no_probe or self.args.dry_run:
+            return True
+        # Always probe with every CPU: even a one-thread run suffers from other programs
+        # using cores, caches and memory bandwidth, and one probe process would not notice.
+        workers = self.logical
+        deadline = time.time() + self.args.patience
+        while True:
+            seconds = probe(workers)
+            if self.baseline is None or seconds < self.baseline:
+                self.baseline = seconds
+                with open(self.baseline_path, "w") as f:
+                    json.dump({"seconds": seconds, "workers": workers,
+                               "date": datetime.datetime.now().isoformat()}, f)
+            best = self.baseline
+            if seconds <= best * self.args.noise:
+                return True
+            if time.time() >= deadline:
+                self.busy += 1
+                with open(os.path.join(self.args.out, "busy.log"), "a") as f:
+                    f.write(f"{datetime.datetime.now().isoformat()} skipped {label}: probe "
+                            f"{seconds / best:.2f}x slower than the best seen{chr(10)}")
+                print(f"  busy {label}: machine {seconds / best:.2f}x slower than idle, "
+                      f"skipped (run again later)", flush=True)
+                return False
+            time.sleep(5)
 
     def job(self, suite, dataset, algorithm, backend, threads=1, ranks=1, balance="-",
             direction="-", partition="-"):
@@ -127,6 +189,8 @@ class Runner:
             if direction != "-":
                 cmd += ["--direction", direction]
         label = " ".join(str(k) for k in key)
+        if not self.wait_until_quiet(ranks * threads, label):
+            return
         if self.args.dry_run:
             print("  would run:", " ".join(cmd))
             return
@@ -231,7 +295,9 @@ class Runner:
                  f"mpi: {(run('ompi_info', '--version').splitlines() or run('mpirun', '--version').splitlines() or ['?'])[0]}",
                  f"git commit: {run('git', '-C', ROOT, 'rev-parse', '--short', 'HEAD')}",
                  f"pinning: {'OMP_PROC_BIND=close, OMP_PLACES=cores (threads beyond the core count)' if self.args.pin else 'off'}",
-                 f"repeat: {self.args.repeat}, warmup: {self.args.warmup}"]
+                 f"repeat: {self.args.repeat}, warmup: {self.args.warmup}",
+                 f"quiet-machine check: probe at most {self.args.noise}x its best time"
+                 if not self.args.no_probe else "quiet-machine check: off"]
         with open(os.path.join(self.args.out, "machine.txt"), "w") as f:
             f.write("\n".join(lines) + "\n")
 
@@ -255,6 +321,11 @@ def main():
     ap.add_argument("--no-pin", dest="pin", action="store_false", help="do not pin threads")
     ap.add_argument("--oversubscribe", action="store_true",
                     help="allow more threads than CPUs (results are then not meaningful)")
+    ap.add_argument("--noise", type=float, default=1.25,
+                    help="run only while a probe is at most this many times its best time")
+    ap.add_argument("--patience", type=int, default=180,
+                    help="seconds to wait for a quiet machine before skipping a run")
+    ap.add_argument("--no-probe", action="store_true", help="measure even if the machine is busy")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
     if args.quick:
@@ -276,12 +347,22 @@ def main():
     runner.machine_info()
     print(f"{runner.physical} physical cores, {runner.logical} logical CPUs; "
           f"results in {args.out}", flush=True)
+    if runner.baseline is None and not (args.no_probe or args.dry_run):
+        # The best of many probes catches a quiet moment even if the machine is not idle.
+        print("no idle reference yet: measuring it (best of 15 probes)", flush=True)
+        runner.baseline = min(probe(runner.logical) for _ in range(15))
+        with open(runner.baseline_path, "w") as f:
+            json.dump({"seconds": runner.baseline, "workers": runner.logical,
+                       "date": datetime.datetime.now().isoformat()}, f)
     start = time.time()
     for name in chosen:
         print(f"== suite {name}", flush=True)
         getattr(runner, name)()
     print(f"done in {time.time() - start:.0f}s: {runner.ran} run, {runner.skipped} already "
-          f"finished, {runner.failures} failed", flush=True)
+          f"finished, {runner.failures} failed, {runner.busy} skipped because the machine "
+          f"was busy", flush=True)
+    if runner.busy:
+        print(f"run the same command again to retry them; see {os.path.join(args.out, 'busy.log')}")
     if runner.failures:
         print(f"see {os.path.join(args.out, 'failures.log')}")
     return 1 if runner.failures else 0
