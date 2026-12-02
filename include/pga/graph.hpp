@@ -39,6 +39,7 @@ struct BuildOptions {
   bool symmetrize = false;         // add (v, u) for every (u, v): undirected graph
   bool remove_self_loops = true;
   bool remove_duplicates = true;   // parallel edges keep the smallest weight
+  bool compact_ids = false;        // renumber, dropping vertices without any edge
 };
 
 class Graph {

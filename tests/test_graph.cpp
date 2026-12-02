@@ -43,6 +43,40 @@ TEST(Graph, SymmetrizeSharesOneAdjacency) {
   EXPECT_EQ(&g.in(), &g.out());
 }
 
+TEST(Graph, CompactIdsDropsVertexWithoutEdges) {
+  pga::BuildOptions options;
+  options.compact_ids = true;
+  // Vertices 1, 3 and 4 have no edge.
+  const Graph g = Graph::from_edges(6, {{5, 0, 3}, {2, 5, 4}}, options);
+  ASSERT_EQ(g.num_vertices(), 3u);
+  EXPECT_EQ(list(g.out().neighbors(0)), (std::vector<vertex_t>{}));    // old vertex 0
+  EXPECT_EQ(list(g.out().neighbors(1)), (std::vector<vertex_t>{2}));   // old 2 -> old 5
+  EXPECT_EQ(list(g.out().neighbors(2)), (std::vector<vertex_t>{0}));   // old 5 -> old 0
+}
+
+TEST(Graph, SymmetrizeMatchesExplicitReverseEdges) {
+  const auto base = pga::gen::random(300, 1500, 21, true);
+  std::vector<pga::Edge> both;
+  for (vertex_t u = 0; u < base.num_vertices(); ++u) {
+    for (std::size_t i = 0; i < base.out().neighbors(u).size(); ++i) {
+      const vertex_t v = base.out().neighbors(u)[i];
+      const pga::weight_t w = base.out().edge_weights(u)[i];
+      both.push_back({u, v, w});
+      both.push_back({v, u, w});
+    }
+  }
+  pga::BuildOptions options;
+  options.symmetrize = true;
+  std::vector<pga::Edge> once;
+  for (vertex_t u = 0; u < base.num_vertices(); ++u) {
+    for (std::size_t i = 0; i < base.out().neighbors(u).size(); ++i) {
+      once.push_back({u, base.out().neighbors(u)[i], base.out().edge_weights(u)[i]});
+    }
+  }
+  EXPECT_EQ(Graph::from_edges(300, once, options).out(),
+            Graph::from_edges(300, both, pga::BuildOptions{}).out());
+}
+
 TEST(Graph, RejectsBadInput) {
   EXPECT_THROW(Graph::from_edges(2, {{0, 2}}), std::out_of_range);
 }

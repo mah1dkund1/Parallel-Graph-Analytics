@@ -9,25 +9,56 @@ namespace pga {
 namespace {
 
 // Counting sort of edges into compressed form, then sort each neighbour list.
-Adjacency compress(vertex_t n, const std::vector<Edge>& edges) {
+// With `both_ways`, every edge is stored in both directions without first
+// building the reversed list, which halves the peak memory of large inputs.
+Adjacency compress(vertex_t n, const std::vector<Edge>& edges, bool both_ways) {
   Adjacency a;
   a.offsets.assign(static_cast<std::size_t>(n) + 1, 0);
-  for (const Edge& e : edges) ++a.offsets[e.src + 1];
+  for (const Edge& e : edges) {
+    ++a.offsets[e.src + 1];
+    if (both_ways && e.src != e.dst) ++a.offsets[e.dst + 1];
+  }
   for (std::size_t v = 0; v < n; ++v) a.offsets[v + 1] += a.offsets[v];
 
-  std::vector<std::pair<vertex_t, weight_t>> slots(edges.size());
+  a.targets.resize(a.offsets.back());
+  a.weights.resize(a.offsets.back());
   std::vector<edge_t> cursor(a.offsets.begin(), a.offsets.end() - 1);
-  for (const Edge& e : edges) slots[cursor[e.src]++] = {e.dst, e.weight};
-
-  a.targets.resize(edges.size());
-  a.weights.resize(edges.size());
-  for (std::size_t v = 0; v < n; ++v) {
-    std::sort(slots.begin() + a.offsets[v], slots.begin() + a.offsets[v + 1]);
+  for (const Edge& e : edges) {
+    const edge_t slot = cursor[e.src]++;
+    a.targets[slot] = e.dst;
+    a.weights[slot] = e.weight;
+    if (both_ways && e.src != e.dst) {
+      const edge_t back = cursor[e.dst]++;
+      a.targets[back] = e.src;
+      a.weights[back] = e.weight;
+    }
   }
-  for (std::size_t i = 0; i < slots.size(); ++i) {
-    std::tie(a.targets[i], a.weights[i]) = slots[i];
+
+  // Sort every list by (target, weight) through a small scratch copy.
+  std::vector<std::pair<vertex_t, weight_t>> row;
+  for (std::size_t v = 0; v < n; ++v) {
+    const edge_t begin = a.offsets[v], end = a.offsets[v + 1];
+    if (end - begin < 2) continue;
+    row.clear();
+    for (edge_t e = begin; e < end; ++e) row.emplace_back(a.targets[e], a.weights[e]);
+    std::sort(row.begin(), row.end());
+    for (edge_t e = begin; e < end; ++e) std::tie(a.targets[e], a.weights[e]) = row[e - begin];
   }
   return a;
+}
+
+// Renumbers the vertices that have an edge to 0, 1, 2, ... in increasing order
+// of their old ids. Returns the new vertex count.
+vertex_t compact_ids(std::vector<Edge>& edges, vertex_t n) {
+  std::vector<vertex_t> label(n, 0);
+  for (const Edge& e : edges) label[e.src] = label[e.dst] = 1;
+  vertex_t next = 0;
+  for (vertex_t v = 0; v < n; ++v) label[v] = label[v] ? next++ : 0;
+  for (Edge& e : edges) {
+    e.src = label[e.src];
+    e.dst = label[e.dst];
+  }
+  return next;
 }
 
 // Drops repeated targets. Lists are sorted by (target, weight), so the first
@@ -91,15 +122,8 @@ Graph Graph::from_edges(vertex_t num_vertices, std::vector<Edge> edges,
   if (options.remove_self_loops) {
     std::erase_if(edges, [](const Edge& e) { return e.src == e.dst; });
   }
-  if (options.symmetrize) {
-    const std::size_t original = edges.size();
-    edges.reserve(original * 2);
-    for (std::size_t i = 0; i < original; ++i) {
-      const Edge e = edges[i];
-      if (e.src != e.dst) edges.push_back({e.dst, e.src, e.weight});
-    }
-  }
-  Adjacency out = compress(num_vertices, edges);
+  if (options.compact_ids) num_vertices = compact_ids(edges, num_vertices);
+  Adjacency out = compress(num_vertices, edges, options.symmetrize);
   edges = {};  // release memory before building the transpose
   if (options.remove_duplicates) deduplicate(out);
   return from_csr(std::move(out), !options.symmetrize);

@@ -38,6 +38,8 @@ target_link_libraries(pga PUBLIC OpenMP::OpenMP_CXX PRIVATE pga_flags)
 
 add_executable(pga_run apps/pga_run.cpp)
 target_link_libraries(pga_run PRIVATE pga pga_flags)
+add_executable(pga_convert apps/pga_convert.cpp)
+target_link_libraries(pga_convert PRIVATE pga pga_flags)
 add_executable(pga_gen apps/pga_gen.cpp)
 target_link_libraries(pga_gen PRIVATE pga pga_flags)
 
