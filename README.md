@@ -62,6 +62,22 @@ and components, and within an L1 distance of 1e-6 for PageRank. Run
 `./build/pga_run` without arguments for all options. Put datasets in `data/`,
 which Git ignores.
 
+## Datasets and experiments
+
+```bash
+scripts/setup_data.sh                     # download and convert the five real graphs (~750 MB)
+python3 scripts/run_experiments.py --suite h3 --quick     # a small trial run
+python3 scripts/run_experiments.py --suite all --out results/laptop
+```
+
+`setup_data.sh` renumbers the vertices of the SNAP graphs so the vertex counts match
+the published ones, and stores seeded weights from 1 to 255. The experiment script has
+one suite per hypothesis (`h1`..`h7`) plus `weak` for MPI weak scaling. It writes one CSV
+file per suite and a `machine.txt` with the hardware and software used, skips runs that
+are already in the CSV, and pins OpenMP threads. PageRank always runs 20 iterations.
+Thread counts above the number of CPUs are skipped, so the same command works on a
+laptop and on a bigger lab machine.
+
 Keep ranks times threads at or below the number of cores: waiting OpenMP threads
 spin, so an overloaded machine becomes very slow. If you must overload it, set
 `OMP_WAIT_POLICY=passive`.
