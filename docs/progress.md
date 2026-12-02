@@ -1,0 +1,51 @@
+# Progress log
+
+Last updated: 2 December 2026. The planned eight weeks started on 24 November 2026.
+
+## Status against the proposal
+
+| Item | State |
+|---|---|
+| Graph storage (CSR and CSC), readers for SNAP and Matrix Market, binary cache | Done |
+| Frontiers (sparse and dense), operators, vertex-program abstraction | Done |
+| BFS, shortest paths, PageRank, connected components, written once | Done |
+| Backends: serial, OpenMP, asynchronous, SIMD, MPI, paper-style mutex baseline | Done |
+| Lock-free frontier, edge-balanced advance, push/pull and direction switching | Done |
+| MPI with block, hash and degree-balanced partitioning | Done (one machine only) |
+| Serial baselines and validators | Done |
+| Datasets: five real graphs converted | Done |
+| Experiment runner with one suite per hypothesis | Done, tested on a small run |
+| **Performance experiments H1 to H7, weak scaling** | **Not run** |
+| **METIS partitioning (supervisor request)** | **Not started** |
+| ThreadSanitizer run, GAP Benchmark Suite comparison, `perf` profiling | Not started |
+| Plot scripts | Not started |
+| Final report, slides, demo | Not started |
+| Runs on 8 physical cores and on several machines | Needs lab access |
+
+There are **no final measurements yet**. The only timings are small trial runs in
+[results/preliminary](results/preliminary/README.md).
+
+## Timeline of work
+
+| Date | What happened |
+|---|---|
+| 1 Dec | Read the paper, proposal and slides. Built the shared foundation: graph layer, abstraction, serial backend, baselines, validators, tests. |
+| 1 Dec | Added OpenMP, asynchronous, SIMD and MPI backends, partitioning, PageRank and components, runners. Found that MPI tests were slow only because of too many threads for the machine (not a deadlock) and fixed it. |
+| 1 Dec | Split the work into regular commits and pushed to GitHub. CI passed on the first run. |
+| 2 Dec | Downloaded and converted the datasets. Reduced loader memory (Orkut peaks at 3.3 GB). Added the experiment runner and data script. |
+
+## Next steps, in order
+
+1. Run the first full measurements on the laptop and keep the CSV files.
+2. Investigate what they show. Candidates from the trial runs: the SIMD kernel is not
+   faster than the scalar one, one-thread OpenMP is slower than the serial baseline,
+   connected components and MPI are slower than serial.
+3. Add METIS as a fourth partitioning scheme (needs `libmetis-dev`).
+4. Final experiments, with lab machines for H2 and multi-node MPI.
+5. Plot scripts, ThreadSanitizer, GAP comparison.
+6. Final report, slides and demo using only recorded results.
+
+## Open questions
+
+- Whether the lab machines allow `mpirun` across nodes and how many cores they have.
+- Which course rules apply to AI assistance; the report must disclose it as required.
