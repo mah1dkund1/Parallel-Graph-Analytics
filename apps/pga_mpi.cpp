@@ -1,6 +1,9 @@
 // Distributed runner and benchmark. Run under mpirun. Rank 0 computes the serial
 // reference from the full graph, frees it, and every rank then works on its part.
+#include <cstdio>
 #include <exception>
+#include <filesystem>
+#include <fstream>
 
 #include "common.hpp"
 #include "pga/algorithms/bfs.hpp"
@@ -14,6 +17,36 @@ namespace {
 constexpr const char* usage =
     "usage: mpirun -n R pga_mpi <graph> <algorithm> [options]\n"
     "  --partition block|hash|degree|metis  (default block)\n";
+
+// METIS is slow on big graphs and gives the same answer every time, so the owner
+// array is kept next to the graph file (<graph>.metis<parts>) and reused while the
+// file is newer than the graph and has the right size.
+pga::Partition cached_metis(const std::string& graph_path, int parts, const pga::Graph& full) {
+  namespace fs = std::filesystem;
+  const bool cacheable = graph_path.ends_with(".bin");
+  const std::string path = graph_path + ".metis" + std::to_string(parts);
+  const std::size_t bytes = static_cast<std::size_t>(full.num_vertices()) * 2;
+  std::error_code ec;
+  if (cacheable && fs::exists(path, ec) && fs::file_size(path, ec) == bytes &&
+      fs::last_write_time(path, ec) >= fs::last_write_time(graph_path, ec)) {
+    pga::Partition p;
+    p.kind = pga::PartitionKind::Metis;
+    p.parts = parts;
+    p.owner.resize(full.num_vertices());
+    std::ifstream in(path, std::ios::binary);
+    in.read(reinterpret_cast<char*>(p.owner.data()), static_cast<std::streamsize>(bytes));
+    if (in) return p;
+  }
+  pga::Partition p = pga::make_partition(pga::PartitionKind::Metis, parts, full);
+  if (cacheable) {
+    const std::string tmp = path + ".tmp";
+    std::ofstream out(tmp, std::ios::binary);
+    out.write(reinterpret_cast<const char*>(p.owner.data()), static_cast<std::streamsize>(bytes));
+    out.close();
+    if (out) fs::rename(tmp, path, ec);
+  }
+  return p;
+}
 
 int run(int argc, char** argv, int rank, int ranks) {
   app::Options o = app::parse(argc, argv);
@@ -29,7 +62,9 @@ int run(int argc, char** argv, int rank, int ranks) {
   if (rank == 0) {
     const pga::Graph full = app::load(o);
     source = app::pick_source(o, full);
-    pga::Partition chosen = pga::make_partition(kind, ranks, full);
+    pga::Partition chosen = kind == pga::PartitionKind::Metis
+                                ? cached_metis(o.graph, ranks, full)
+                                : pga::make_partition(kind, ranks, full);
     const auto quality = pga::measure_partition(full, chosen);
     if (kind == pga::PartitionKind::Metis) metis = std::move(chosen);
     result.edge_cut = quality.cut_fraction;
