@@ -1,0 +1,19 @@
+Read Time:           5.49606
+Build Time:          0.60845
+Graph has 3072627 nodes and 117185083 undirected edges for degree: 38
+Trial Time:          0.01429
+Verification:           PASS
+Verification Time:   0.79758
+Trial Time:          0.01390
+Verification:           PASS
+Verification Time:   0.79465
+Trial Time:          0.01442
+Verification:           PASS
+Verification Time:   0.79059
+Trial Time:          0.01435
+Verification:           PASS
+Verification Time:   0.78870
+Trial Time:          0.01452
+Verification:           PASS
+Verification Time:   0.78881
+Average Time:        0.01430

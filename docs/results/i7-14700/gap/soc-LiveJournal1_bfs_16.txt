@@ -1,0 +1,52 @@
+Read Time:           3.38009
+Build Time:          0.27537
+Graph has 4847571 nodes and 68475391 directed edges for degree: 14
+Trial Time:          0.01570
+Verification:           PASS
+Verification Time:   0.43377
+Trial Time:          0.00277
+Verification:           PASS
+Verification Time:   0.00346
+Trial Time:          0.01465
+Verification:           PASS
+Verification Time:   0.43429
+Trial Time:          0.01469
+Verification:           PASS
+Verification Time:   0.42433
+Trial Time:          0.01497
+Verification:           PASS
+Verification Time:   0.43395
+Trial Time:          0.01429
+Verification:           PASS
+Verification Time:   0.43600
+Trial Time:          0.01649
+Verification:           PASS
+Verification Time:   0.44075
+Trial Time:          0.01557
+Verification:           PASS
+Verification Time:   0.43833
+Trial Time:          0.01645
+Verification:           PASS
+Verification Time:   0.43649
+Trial Time:          0.01512
+Verification:           PASS
+Verification Time:   0.43566
+Trial Time:          0.01442
+Verification:           PASS
+Verification Time:   0.43571
+Trial Time:          0.01523
+Verification:           PASS
+Verification Time:   0.43106
+Trial Time:          0.01502
+Verification:           PASS
+Verification Time:   0.43761
+Trial Time:          0.01461
+Verification:           PASS
+Verification Time:   0.43086
+Trial Time:          0.01400
+Verification:           PASS
+Verification Time:   0.43488
+Trial Time:          0.01598
+Verification:           PASS
+Verification Time:   0.43356
+Average Time:        0.01437

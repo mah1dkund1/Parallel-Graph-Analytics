@@ -1,0 +1,52 @@
+Read Time:           0.26658
+Build Time:          0.01833
+Graph has 1971281 nodes and 2766607 undirected edges for degree: 1
+Trial Time:          0.01136
+Verification:           PASS
+Verification Time:   0.04129
+Trial Time:          0.01283
+Verification:           PASS
+Verification Time:   0.04172
+Trial Time:          0.01161
+Verification:           PASS
+Verification Time:   0.04222
+Trial Time:          0.01072
+Verification:           PASS
+Verification Time:   0.04258
+Trial Time:          0.01027
+Verification:           PASS
+Verification Time:   0.04185
+Trial Time:          0.01063
+Verification:           PASS
+Verification Time:   0.10379
+Trial Time:          0.02658
+Verification:           PASS
+Verification Time:   0.05696
+Trial Time:          0.01078
+Verification:           PASS
+Verification Time:   0.04163
+Trial Time:          0.01082
+Verification:           PASS
+Verification Time:   0.04381
+Trial Time:          0.01114
+Verification:           PASS
+Verification Time:   0.04137
+Trial Time:          0.01153
+Verification:           PASS
+Verification Time:   0.04123
+Trial Time:          0.01196
+Verification:           PASS
+Verification Time:   0.04185
+Trial Time:          0.01128
+Verification:           PASS
+Verification Time:   0.04144
+Trial Time:          0.01253
+Verification:           PASS
+Verification Time:   0.04159
+Trial Time:          0.01236
+Verification:           PASS
+Verification Time:   0.04179
+Trial Time:          0.01080
+Verification:           PASS
+Verification Time:   0.04216
+Average Time:        0.01232

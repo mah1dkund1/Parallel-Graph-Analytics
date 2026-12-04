@@ -1,0 +1,24 @@
+Read Time:           3.38937
+Build Time:          0.27502
+Graph has 4847571 nodes and 68475391 directed edges for degree: 14
+Trial Time:          0.20785
+Total Error:         0.00007
+Verification:           FAIL
+Verification Time:   0.08377
+Trial Time:          0.20849
+Total Error:         0.00007
+Verification:           FAIL
+Verification Time:   0.07985
+Trial Time:          0.20749
+Total Error:         0.00007
+Verification:           FAIL
+Verification Time:   0.07925
+Trial Time:          0.20773
+Total Error:         0.00007
+Verification:           FAIL
+Verification Time:   0.08149
+Trial Time:          0.20841
+Total Error:         0.00007
+Verification:           FAIL
+Verification Time:   0.07969
+Average Time:        0.20800

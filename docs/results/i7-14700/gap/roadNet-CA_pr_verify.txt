@@ -1,0 +1,8 @@
+Read Time:           0.26832
+Build Time:          0.01718
+Graph has 1971281 nodes and 2766607 undirected edges for degree: 1
+Trial Time:          0.02283
+Total Error:         0.00004
+Verification:           PASS
+Verification Time:   0.01098
+Average Time:        0.02283

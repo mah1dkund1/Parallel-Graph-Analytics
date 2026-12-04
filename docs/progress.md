@@ -120,3 +120,9 @@ There are **no final measurements yet**. The only timings are small trial runs i
   machine with its own result folder (a speedup against GAP is only comparable with the OpenMP
   results measured on the same machine).
 - Reproducible build environment: docker/Dockerfile and docker/README.md.
+
+## GAP comparison done (5 December)
+
+- results/i7-14700/gap/README.md: GAP is 1.5x to 3.3x faster than our OpenMP backend on BFS and
+  PageRank, and 3.3x to 46x faster on connected components (algorithm difference). Trial.
+- Open: ThreadSanitizer, dependence analysis, plots, report, slides, demo.
