@@ -75,3 +75,12 @@ There are **no final measurements yet**. The only timings are small trial runs i
   Estimated remaining: 8-12 h at 10 repeats, 3-5 h at 3 repeats (extrapolated, not measured).
 - To continue on another 8-core device: see the continuation prompt in the chat history of this
   checkpoint; short version: build, convert data, run `run_experiments.py --suite h7` then `weak`.
+
+## All suites finished on the i7-14700 PC (5 December)
+
+- h1-h7 and weak done; 492 rows, 0 unreliable, 0 wrong. h7 (LiveJournal, Orkut, part of
+  roadNet-CA) and weak used 3 repeats: trial. Tables in results/i7-14700/README.md.
+- H7 and weak: MPI on one machine is slower than 1 rank nearly everywhere. Cause not yet
+  profiled (communication share grows with ranks in weak scaling).
+- Next: explain H3/H6/H7 results (perf, -fopt-info-vec), METIS, GAP comparison, ThreadSanitizer,
+  plots, report.
