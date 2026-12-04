@@ -134,5 +134,5 @@ profiled before claiming a cause.
 | kron20 (4) | 1412.8 | 1573.0 | 1363.0 | 303.0 | 395.5 | 307.0 |
 | kron21 (8) | 7202.8 | 8444.7 | 6884.0 | 1726.4 | 1849.8 | 1968.4 |
 
-Ideal weak scaling would stay flat; time grows 50x for PageRank from 1 to 8 ranks. The
+Ideal weak scaling would stay flat; time grows 53x to 56x for PageRank (block 55.7x, degree 52.9x, hash 65.8x) from 1 to 8 ranks. The
 communication share rises from 0.9% to about 35-39% (pagerank) and 6% to 46-57% (bfs).
