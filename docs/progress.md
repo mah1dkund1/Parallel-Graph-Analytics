@@ -111,3 +111,12 @@ There are **no final measurements yet**. The only timings are small trial runs i
   several configurations. METIS gives the lowest cut and is usually the fastest scheme, but the time
   gain is far smaller than the cut reduction; the cause is not explained yet.
 - Next: profile the MPI runs (perf), SIMD loop report, GAP comparison, ThreadSanitizer, plots, report.
+
+## perf profiles and what is still open (5 December)
+
+- perf profiles for H6, H3 and MPI are in results/i7-14700/perf (trial, whole-process counters).
+- **GAP Benchmark Suite comparison: not done.** Cloning and building it was blocked in this
+  session; it still has to be done, on the machine the other results come from or on any quiet
+  machine with its own result folder (a speedup against GAP is only comparable with the OpenMP
+  results measured on the same machine).
+- Reproducible build environment: docker/Dockerfile and docker/README.md.
