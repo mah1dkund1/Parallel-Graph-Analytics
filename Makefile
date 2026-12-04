@@ -88,8 +88,10 @@ machine-note:
 perf: build
 > $(PIN) scripts/perf/profile.sh $(BUILD) $(PERF_OUT) $(DATA)/soc-LiveJournal1.bin
 
+# Prints the results of `make perf`; for the committed ones use
+#   make perf-show PERF_OUT=docs/results/i7-14700/perf
 perf-show:
-> @for x in h6 h3 mpi top; do scripts/perf/show.sh $$x $(PERF_OUT); echo; done
+> @for x in h6 h3 mpi top; do scripts/perf/show.sh $$x $(PERF_OUT) || exit 1; echo; done
 
 # ---- GAP Benchmark Suite (unmodified) on the same graphs ---------------------------------
 gap: gap-fetch gap-build gap-data gap-run

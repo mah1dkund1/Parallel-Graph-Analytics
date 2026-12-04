@@ -2,6 +2,12 @@
 # Prints each perf result as a clean table, one screen per experiment, for screenshots.
 #   scripts/perf/show.sh h6|h3|mpi|top [perf-result-dir]
 d="${2:-$(cd "$(dirname "$0")/../.." && pwd)/docs/results/i7-14700/perf}"
+if [ ! -f "$d/h6_omp.stat" ]; then
+  echo "no perf results in $d" >&2
+  echo "run 'make perf' (or 'make docker-perf') first, or show the committed results with:" >&2
+  echo "  scripts/perf/show.sh ${1:-h6} docs/results/i7-14700/perf" >&2
+  exit 1
+fi
 val() { grep -E "$2" "$d/$1.stat" | awk '{gsub(",","",$1); print $1}' | head -1; }
 ms()  { grep -E '^median_ms' "$d/$1.out" | awk '{print $2}'; }
 row() { # name label
