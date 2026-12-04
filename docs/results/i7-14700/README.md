@@ -128,9 +128,10 @@ Edge cut / load imbalance at 8 ranks (BFS runs; the partition does not depend on
 
 Observations from the table only: speedups are small (best 5.0x, roadNet-CA cc, METIS, 8
 ranks) and several configurations are slower than one rank; hash is the worst scheme almost
-everywhere; METIS is the best or equal-best in most rows, but not on roadNet-CA PageRank
-(block and degree are as good) and not on some Orkut rows. Why METIS cuts 80-99% fewer
-edges but gains much less time is not explained yet and needs profiling.
+everywhere. At 8 ranks METIS is the fastest scheme in 10 of 16 rows; block or degree win the
+other 6 (roadNet-CA pagerank, bfs, sssp; web-Google pagerank; Orkut bfs and cc), by 2% to 63%.
+METIS cuts 66% to 99% fewer edges than block (8 ranks) but the time gain is much smaller. Why
+is not explained yet and needs profiling.
 
 ## Weak scaling (Kronecker, ranks double with the scale), median ms
 
