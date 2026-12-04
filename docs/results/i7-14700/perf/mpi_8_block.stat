@@ -1,0 +1,20 @@
+# started on Fri Dec  4 23:13:07 2026
+
+
+ Performance counter stats for 'mpirun --bind-to none -n 8 build-docker/pga_mpi data/soc-LiveJournal1.bin pagerank --partition block --dataset t --repeat 3 --warmup 1 --iterations 20 --threads 1':
+
+     <not counted>      cpu_atom/cycles/                                                        (0.00%)
+      461690526807      cpu_core/cycles/                                                      
+     <not counted>      cpu_atom/instructions/                                                  (0.00%)
+      853727024263      cpu_core/instructions/           #    1.85  insn per cycle            
+     <not counted>      cpu_atom/cache-misses/                                                  (0.00%)
+        3624729545      cpu_core/cache-misses/           #   49.15% of all cache refs         
+     <not counted>      cpu_atom/cache-references/                                              (0.00%)
+        7374234624      cpu_core/cache-references/                                            
+
+      11.394276465 seconds time elapsed
+
+      75.063469000 seconds user
+      12.865827000 seconds sys
+
+

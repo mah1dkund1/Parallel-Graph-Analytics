@@ -1,0 +1,17 @@
+vertices 4846609
+edges 68475391
+directed yes
+source 10009
+ranks 8
+median_ms 1466.605
+min_ms 1465.197
+max_ms 1466.781
+mteps 933.79
+supersteps 20
+edges_inspected 1369507820
+imbalance 1.032
+comm_share 0.607
+bytes_sent 603567520
+edge_cut 0.1883
+partition_imbalance 1.030
+valid yes

@@ -1,0 +1,12 @@
+vertices 4846609
+edges 68475391
+directed yes
+source 10009
+median_ms 2364.882
+min_ms 2361.607
+max_ms 2370.855
+mteps 579.10
+supersteps 20
+edges_inspected 1369507820
+imbalance 1.000
+valid yes

@@ -1,0 +1,22 @@
+# started on Fri Dec  4 23:11:10 2026
+
+
+ Performance counter stats for 'build-docker/pga_run data/soc-LiveJournal1.bin cc --backend omp --balance edge --threads 16 --repeat 3 --warmup 1 --dataset t':
+
+     <not counted>      cpu_atom/cycles/                                                        (0.00%)
+       44840839421      cpu_core/cycles/                                                      
+     <not counted>      cpu_atom/instructions/                                                  (0.00%)
+       29328046998      cpu_core/instructions/           #    0.65  insn per cycle            
+     <not counted>      cpu_atom/cache-misses/                                                  (0.00%)
+         385110847      cpu_core/cache-misses/           #   36.24% of all cache refs         
+     <not counted>      cpu_atom/cache-references/                                              (0.00%)
+        1062777096      cpu_core/cache-references/                                            
+     <not counted>      cpu_atom/branch-misses/                                                 (0.00%)
+         107349280      cpu_core/branch-misses/                                               
+
+       1.536621100 seconds time elapsed
+
+       7.881793000 seconds user
+       0.639953000 seconds sys
+
+
