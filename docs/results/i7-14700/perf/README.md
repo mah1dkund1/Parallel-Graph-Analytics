@@ -1,6 +1,6 @@
 # perf profiles (i7-14700, container with CAP_PERFMON, CPUs 0-15)
 
-Scripts: `scripts/perf/h3_h6.sh`, `scripts/perf/mpi.sh` (run inside the pga-perf image as
+Scripts: `scripts/perf/profile.sh` (originally two scripts; run inside the pga-perf image as
 root with `--cap-add=PERFMON --cap-add=SYS_ADMIN`). One run each, soc-LiveJournal1,
 3 repeats + 1 warmup. **Counters cover the whole process** (graph loading and, for pga_mpi,
 the serial reference on rank 0 as well as the timed runs), so they show tendencies, not exact

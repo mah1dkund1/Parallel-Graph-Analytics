@@ -126,3 +126,12 @@ There are **no final measurements yet**. The only timings are small trial runs i
 - results/i7-14700/gap/README.md: GAP is 1.5x to 3.3x faster than our OpenMP backend on BFS and
   PageRank, and 3.3x to 46x faster on connected components (algorithm difference). Trial.
 - Open: ThreadSanitizer, dependence analysis, plots, report, slides, demo.
+
+## Makefile (5 December)
+
+- `make help` lists targets for build, test, data, every suite, perf profiles (rerun and tested
+  through Docker: results match the committed ones within noise), GAP and the Docker variants.
+- Left to do, none of it needs the i7-14700 PC: ThreadSanitizer (Clang + Archer), dependence
+  analysis table, plot scripts, verdict per hypothesis against the slide targets, multi-node
+  MPI (lab or the three laptops), report, slides, demo.
+
