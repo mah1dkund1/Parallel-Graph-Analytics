@@ -1,4 +1,8 @@
-# H2: OpenMP strong scaling on 8 performance cores (i7-14700)
+# i7-14700, 8 performance cores: H1 to H6 and part of H7
+
+Checkpoint of 4 December 2026. Suites h1 to h6 are complete. Suite h7 (MPI) is partly done: web-Google and roadNet-CA pagerank, bfs, sssp complete; roadNet-CA cc has block with 1 and 2 ranks only; soc-LiveJournal1 and com-orkut not started. Suite weak not started. 10 repeats, 1 warmup. Not committed here: nothing else; rerunning the same command skips finished rows.
+
+## H2: OpenMP strong scaling
 
 Suite h2 only, 10 repeats, median. Run inside a Docker container (ubuntu 24.04, g++,
 Open MPI) restricted with `--cpuset-cpus=0-15`, i.e. the 8 P-cores and their 8

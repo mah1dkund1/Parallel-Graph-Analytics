@@ -66,3 +66,12 @@ There are **no final measurements yet**. The only timings are small trial runs i
 - Suite h2 run with 1, 2, 4, 8, 16 threads pinned to the 8 P-cores: 96 rows, all correct,
   none unstable. Results and table in [results/i7-14700](results/i7-14700/README.md).
 - Remaining suites (h1, h3-h7, weak) can be rerun on this machine the same way.
+
+## Checkpoint, 4 December (i7-14700 PC)
+
+- h1 to h6 finished on 8 P-cores (10 repeats): 362 rows incl. partial h7, 0 unreliable, 0 wrong.
+- h7 (MPI) partial, weak not run. On the small graphs more ranks is slower on one machine
+  (roadNet-CA 1 rank 6 s, 8 ranks 220 s per configuration), so MPI cost is the main finding so far.
+  Estimated remaining: 8-12 h at 10 repeats, 3-5 h at 3 repeats (extrapolated, not measured).
+- To continue on another 8-core device: see the continuation prompt in the chat history of this
+  checkpoint; short version: build, convert data, run `run_experiments.py --suite h7` then `weak`.
