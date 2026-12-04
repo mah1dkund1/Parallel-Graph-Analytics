@@ -1,4 +1,4 @@
-date: 2026-12-04T18:35:48.557323
+date: 2026-12-04T21:44:08.888795
 cpu: Intel(R) Core(TM) i7-14700
 physical cores: 8 (runner reports 20: lscpu ignores the container CPU limit; run restricted to CPUs 0-15 = 8 P-cores x 2 threads)
 logical cpus: 16 (cpuset)
@@ -8,5 +8,5 @@ compiler: c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
 mpi: Open MPI v4.1.6
 git commit: unavailable
 pinning: OMP_PROC_BIND=close, OMP_PLACES=cores (threads beyond the core count)
-repeat: 10 for h1-h6 and part of h7 (web-Google, most of roadNet-CA); 3 for the rest of h7 and weak (trial rows; see the runs column), warmup: 1
+repeat: 10, warmup: 1
 quiet-machine check: probe at most 1.25x its best time

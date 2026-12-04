@@ -102,3 +102,12 @@ There are **no final measurements yet**. The only timings are small trial runs i
   0.5637 / 0.1028. Load imbalance of metis 1.007 to 1.026. Answers valid.
 - METIS run time is large on big graphs (LiveJournal about 40 s per launch on rank 0).
 - The runner now includes metis in its default partitions; h7 and weak need a rerun for metis only.
+
+## MPI rerun and METIS results (5 December)
+
+- h7 (4 schemes) and weak finished with the fixed runner: 564 rows in total, 0 unreliable, 0 wrong,
+  all 10 repeats. Tables in results/i7-14700/README.md.
+- On one machine MPI now gives modest speedups (best 5.0x) and is still slower than one rank in
+  several configurations. METIS gives the lowest cut and is usually the fastest scheme, but the time
+  gain is far smaller than the cut reduction; the cause is not explained yet.
+- Next: profile the MPI runs (perf), SIMD loop report, GAP comparison, ThreadSanitizer, plots, report.

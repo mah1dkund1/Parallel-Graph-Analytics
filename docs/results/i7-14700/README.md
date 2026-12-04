@@ -2,7 +2,7 @@
 
 4 December 2026. Docker container restricted to CPUs 0-15 (8 P-cores, 2 hardware threads
 each), machine shared with other users. `scripts/check_results.py`: 492 rows, 0 unreliable,
-0 with a wrong answer (before the MPI rerun). h1-h6 used 10 repeats. Tables below are medians from the CSV files;
+0 with a wrong answer (564 rows including the MPI rerun). All suites used 10 repeats. Tables below are medians from the CSV files;
 ratios above 1 mean the first-named variant is slower.
 
 ## H2: OpenMP strong scaling
@@ -93,8 +93,59 @@ Edge-balanced advance is mostly not faster than vertex-mapped here.
 
 SIMD is between 0.97x and 1.09x of scalar: no meaningful gain.
 
-## H7 and weak scaling
+## H7: MPI on one machine, speedup over 1 rank (2 / 4 / 8 ranks)
 
-The first H7 and weak-scaling results were wrong: the runner pinned every MPI rank to the
-same core. They are kept in [invalid-mpi-pinning-bug](invalid-mpi-pinning-bug/README.md) and
-must not be quoted. The runner is fixed and both suites are being rerun (tables to follow).
+10 repeats everywhere. Values above 1 are faster than one rank. 1 rank = pga_mpi with one
+process, 1 thread. Ranks are not pinned (see the note below).
+
+| dataset | alg | 1 rank ms | block | hash | degree | metis |
+|---|---|---|---|---|---|---|
+| web-Google | pagerank | 260 | 1.31/1.57/1.26 | 1.16/1.04/0.66 | 1.32/1.60/1.28 | 1.47/1.59/1.21 |
+| web-Google | bfs | 40 | 1.03/1.23/1.51 | 0.77/0.99/1.25 | 1.04/1.22/1.50 | 1.38/1.81/2.26 |
+| web-Google | sssp | 237 | 0.92/1.08/1.41 | 0.72/0.88/1.19 | 0.93/1.06/1.40 | 1.47/2.08/3.11 |
+| web-Google | cc | 191 | 0.78/0.77/0.96 | 0.57/0.69/0.84 | 0.86/0.79/0.98 | 1.30/1.96/2.88 |
+| roadNet-CA | pagerank | 316 | 1.73/2.64/3.30 | 0.90/0.58/0.39 | 1.73/2.67/3.29 | 1.71/2.62/3.12 |
+| roadNet-CA | bfs | 61 | 1.35/1.56/1.66 | 0.84/1.28/1.52 | 1.35/1.54/1.66 | 1.07/1.32/1.45 |
+| roadNet-CA | sssp | 1237 | 1.33/1.81/2.35 | 0.48/0.63/0.76 | 1.33/1.78/2.32 | 1.08/1.34/1.45 |
+| roadNet-CA | cc | 1173 | 1.74/2.89/4.85 | 0.28/0.28/0.32 | 1.73/2.89/4.58 | 1.75/3.15/5.00 |
+| soc-LiveJournal1 | pagerank | 2685 | 1.23/1.29/1.38 | 0.99/0.87/0.65 | 1.16/1.19/1.31 | 1.28/1.62/1.59 |
+| soc-LiveJournal1 | bfs | 649 | 0.97/1.16/1.47 | 0.86/1.16/1.40 | 1.01/1.22/1.33 | 1.16/1.55/2.00 |
+| soc-LiveJournal1 | sssp | 3445 | 1.09/1.31/1.42 | 0.72/0.90/1.09 | 0.96/1.06/1.28 | 1.16/1.63/1.98 |
+| soc-LiveJournal1 | cc | 1277 | 0.97/1.12/1.26 | 0.72/0.99/1.09 | 0.94/1.04/1.18 | 1.04/1.34/1.69 |
+| com-orkut | pagerank | 5598 | 1.22/1.58/1.76 | 1.29/1.27/1.01 | 1.36/1.57/1.67 | 1.60/1.99/2.16 |
+| com-orkut | bfs | 1042 | 1.27/1.26/1.36 | 0.75/1.05/1.28 | 1.21/1.26/1.39 | 1.10/1.14/1.37 |
+| com-orkut | sssp | 4955 | 1.17/1.22/1.33 | 0.67/0.82/0.96 | 1.11/1.14/1.22 | 1.19/1.19/1.44 |
+| com-orkut | cc | 1188 | 1.05/1.03/1.15 | 0.51/0.74/0.90 | 0.96/1.04/1.18 | 1.14/1.03/1.02 |
+
+Edge cut / load imbalance at 8 ranks (BFS runs; the partition does not depend on the algorithm):
+
+| dataset | block | hash | degree | metis |
+|---|---|---|---|---|
+| web-Google | 0.8753 / 1.11 | 0.8753 / 1.02 | 0.8757 / 1.01 | 0.0102 / 1.02 |
+| roadNet-CA | 0.0076 / 1.05 | 0.8749 / 1.00 | 0.0074 / 1.01 | 0.0004 / 1.01 |
+| soc-LiveJournal1 | 0.5735 / 3.26 | 0.8750 / 1.01 | 0.6890 / 1.03 | 0.1883 / 1.03 |
+| com-orkut | 0.6690 / 1.54 | 0.8750 / 1.01 | 0.6945 / 1.01 | 0.2297 / 1.03 |
+
+Observations from the table only: speedups are small (best 5.0x, roadNet-CA cc, METIS, 8
+ranks) and several configurations are slower than one rank; hash is the worst scheme almost
+everywhere; METIS is the best or equal-best in most rows, but not on roadNet-CA PageRank
+(block and degree are as good) and not on some Orkut rows. Why METIS cuts 80-99% fewer
+edges but gains much less time is not explained yet and needs profiling.
+
+## Weak scaling (Kronecker, ranks double with the scale), median ms
+
+| graph (ranks) | pagerank block | hash | degree | metis | bfs block | hash | degree | metis |
+|---|---|---|---|---|---|---|---|---|
+| kron18 (1) | 129.0 | 129.4 | 130.0 | 128.4 | 17.1 | 17.0 | 17.0 | 16.9 |
+| kron19 (2) | 191.4 | 206.2 | 191.6 | 217.0 | 34.5 | 67.9 | 34.7 | 67.0 |
+| kron20 (4) | 355.1 | 451.8 | 354.0 | 439.1 | 74.0 | 109.7 | 74.0 | 118.3 |
+| kron21 (8) | 934.8 | 1464.9 | 930.4 | 1355.4 | 200.6 | 229.6 | 200.1 | 234.5 |
+
+Ideal weak scaling stays flat. PageRank block goes from 129.0 ms (1 rank) to 934.8 ms
+(8 ranks), 7.2x; BFS block from 17.1 to 200.6 ms, 11.7x.
+
+## Note on the MPI rerun
+
+The first MPI results were invalid (runner bug that put all ranks on one core); see
+[invalid-mpi-pinning-bug](invalid-mpi-pinning-bug/README.md). The numbers above come from
+the fixed runner.
