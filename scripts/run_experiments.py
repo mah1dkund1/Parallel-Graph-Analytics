@@ -358,7 +358,7 @@ def main():
     ap.add_argument("--datasets", nargs="*", help="override the dataset list")
     ap.add_argument("--threads", nargs="*", type=int, default=[1, 2, 4, 8, 16])
     ap.add_argument("--ranks", nargs="*", type=int, default=[1, 2, 4, 8])
-    ap.add_argument("--partitions", nargs="*", default=["block", "hash", "degree"])
+    ap.add_argument("--partitions", nargs="*", default=["block", "hash", "degree", "metis"])
     ap.add_argument("--weak-base", type=int, default=18, help="Kronecker scale for 1 rank")
     ap.add_argument("--repeat", type=int, default=10)
     ap.add_argument("--warmup", type=int, default=1)

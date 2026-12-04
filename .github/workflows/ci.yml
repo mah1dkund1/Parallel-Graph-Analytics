@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install MPI
-        run: sudo apt-get update && sudo apt-get install -y libopenmpi-dev openmpi-bin
+        run: sudo apt-get update && sudo apt-get install -y libopenmpi-dev openmpi-bin libmetis-dev
       - name: Configure
         run: cmake -B build -DPGA_WERROR=ON -DPGA_SANITIZE=${{ matrix.sanitize }}
       - name: Build

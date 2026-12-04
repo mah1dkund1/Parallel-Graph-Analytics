@@ -25,6 +25,8 @@ struct PartitionedGraph {
   Graph graph;  // only the edges of the vertices this part owns
   Partition partition;
 };
+// The same, for a partition that was computed elsewhere (the metis scheme).
+PartitionedGraph load_binary_partition(const std::string& path, Partition partition, int part);
 // Reads one part of a cached graph without loading the other parts' edges.
 PartitionedGraph load_binary_partition(const std::string& path, PartitionKind kind, int parts,
                                        int part);

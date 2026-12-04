@@ -93,3 +93,12 @@ There are **no final measurements yet**. The only timings are small trial runs i
   for MPI jobs). Old h7/weak moved to results/i7-14700/invalid-mpi-pinning-bug. The earlier
   note "MPI never beats one rank" is withdrawn. h7 and weak are being rerun.
 - h1-h6 are single-process and were not affected.
+
+## METIS added (5 December)
+
+- New scheme `--partition metis` in pga_mpi, tests added (89 tests pass). Quality on 4 ranks
+  (edge cut, one run each, not timing): web-Google block 0.751 / hash 0.750 / degree 0.751 /
+  metis 0.0086; roadNet-CA 0.0043 / 0.7501 / 0.0040 / 0.0002; soc-LiveJournal1 0.3653 / 0.7500 /
+  0.5637 / 0.1028. Load imbalance of metis 1.007 to 1.026. Answers valid.
+- METIS run time is large on big graphs (LiveJournal about 40 s per launch on rank 0).
+- The runner now includes metis in its default partitions; h7 and weak need a rerun for metis only.

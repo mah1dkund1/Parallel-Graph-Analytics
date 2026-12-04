@@ -13,7 +13,7 @@ namespace {
 
 constexpr const char* usage =
     "usage: mpirun -n R pga_mpi <graph> <algorithm> [options]\n"
-    "  --partition block|hash|degree  (default block)\n";
+    "  --partition block|hash|degree|metis  (default block)\n";
 
 int run(int argc, char** argv, int rank, int ranks) {
   app::Options o = app::parse(argc, argv);
@@ -25,11 +25,13 @@ int run(int argc, char** argv, int rank, int ranks) {
   result.ranks = ranks;
   app::Reference reference;
   unsigned source = 0;
+  pga::Partition metis;  // computed once on rank 0 and sent to the others
   if (rank == 0) {
     const pga::Graph full = app::load(o);
     source = app::pick_source(o, full);
-    const auto quality =
-        pga::measure_partition(full, pga::make_partition(kind, ranks, full));
+    pga::Partition chosen = pga::make_partition(kind, ranks, full);
+    const auto quality = pga::measure_partition(full, chosen);
+    if (kind == pga::PartitionKind::Metis) metis = std::move(chosen);
     result.edge_cut = quality.cut_fraction;
     result.partition_imbalance = quality.edge_imbalance;
     std::printf("vertices %u\nedges %llu\ndirected %s\nsource %u\nranks %d\n",
@@ -38,6 +40,14 @@ int run(int argc, char** argv, int rank, int ranks) {
     reference = app::make_reference(o, full, source);
   }
   MPI_Bcast(&source, 1, MPI_UNSIGNED, 0, MPI_COMM_WORLD);
+  if (kind == pga::PartitionKind::Metis) {
+    unsigned long long n = metis.owner.size();
+    MPI_Bcast(&n, 1, MPI_UNSIGNED_LONG_LONG, 0, MPI_COMM_WORLD);
+    metis.kind = kind;
+    metis.parts = ranks;
+    metis.owner.resize(n);
+    MPI_Bcast(metis.owner.data(), static_cast<int>(n), MPI_UINT16_T, 0, MPI_COMM_WORLD);
+  }
 
   // A binary cache is read in parts; text files are read whole and then cut down.
   pga::PartitionedGraph part;
@@ -45,10 +55,13 @@ int run(int argc, char** argv, int rank, int ranks) {
     if (o.random_weights) {
       throw std::invalid_argument("add --random-weights when writing the cache, not here");
     }
-    part = pga::load_binary_partition(o.graph, kind, ranks, rank);
+    part = kind == pga::PartitionKind::Metis
+               ? pga::load_binary_partition(o.graph, std::move(metis), rank)
+               : pga::load_binary_partition(o.graph, kind, ranks, rank);
   } else {
     const pga::Graph full = app::load(o);
-    part.partition = pga::make_partition(kind, ranks, full);
+    part.partition = kind == pga::PartitionKind::Metis ? std::move(metis)
+                                                       : pga::make_partition(kind, ranks, full);
     part.graph = pga::extract_partition(full, part.partition, rank);
   }
   const pga::Graph& g = part.graph;

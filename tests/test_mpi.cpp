@@ -34,8 +34,10 @@ void test_all(int rank, int ranks) {
     options.max_iterations = 15;
     const auto components = pga::baseline::connected_components(g);
     const auto pagerank = pga::baseline::pagerank(g, options);
-    for (PartitionKind kind :
-         {PartitionKind::Block, PartitionKind::Hash, PartitionKind::DegreeBalanced}) {
+    std::vector<PartitionKind> kinds = {PartitionKind::Block, PartitionKind::Hash,
+                                        PartitionKind::DegreeBalanced};
+    if (pga::metis_available()) kinds.push_back(PartitionKind::Metis);
+    for (PartitionKind kind : kinds) {
       const pga::Partition partition = pga::make_partition(kind, ranks, g);
       const pga::Graph local = pga::extract_partition(g, partition, rank);
       for (int threads : {1, 2}) {

@@ -93,3 +93,15 @@ races. Use Clang with its OpenMP runtime and the Archer tool.
 
 **23. AddressSanitizer builds skip the MPI tests,** because Open MPI crashes in
 `MPI_Init` under it on the development machine; MPI code is checked with UBSan.
+
+**24. METIS is the only new partitioning scheme.** It uses METIS_PartGraphKway on the
+symmetrised adjacency (out plus in neighbours, no self loops), vertex weight = edges
+plus one (same balance target as the degree scheme), fixed seed so the result is
+reproducible. Rank 0 computes it once while it holds the full graph and broadcasts the
+owner array; other ranks then read only their part of the cache. The partition time is
+outside the timed region. METIS is optional at build time (`PGA_METIS`, needs
+`libmetis-dev`); without it the scheme reports an error.
+
+**25. MPI ranks are not pinned by OpenMP settings.** Setting OMP_PROC_BIND for every rank
+put all ranks on one core and made the first MPI measurements meaningless (see the
+correction in progress.md).

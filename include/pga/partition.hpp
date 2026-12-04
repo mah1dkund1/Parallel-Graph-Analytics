@@ -12,10 +12,11 @@ enum class PartitionKind {
   Block,           // contiguous ranges with equal vertex counts
   Hash,            // pseudo-random assignment
   DegreeBalanced,  // contiguous ranges with equal edge counts
+  Metis,           // multilevel k-way graph partitioning (minimises the edge cut)
 };
 
 const char* to_string(PartitionKind kind);
-PartitionKind parse_partition(const std::string& name);  // block | hash | degree
+PartitionKind parse_partition(const std::string& name);  // block | hash | degree | metis
 
 struct Partition {
   PartitionKind kind = PartitionKind::Block;
@@ -26,10 +27,16 @@ struct Partition {
   std::vector<vertex_t> owned(int part) const;  // sorted by id
 };
 
+// True if this build was linked with METIS (the Metis scheme needs it).
+bool metis_available();
+
 // Offsets of the CSR and, for directed graphs, of the CSC (else nullptr). The
 // degree-balanced scheme balances the edges a rank stores: out plus in.
 Partition make_partition(PartitionKind kind, int parts, const std::vector<edge_t>& out_offsets,
                          const std::vector<edge_t>* in_offsets = nullptr);
+// The Metis scheme needs the edges, so it is only available in this form. It is
+// deterministic (fixed seed) and balances edges plus one per vertex, like the
+// degree scheme, while it tries to keep the edge cut low.
 Partition make_partition(PartitionKind kind, int parts, const Graph& g);
 
 struct PartitionQuality {

@@ -140,20 +140,41 @@ Graph load_binary(const std::string& path) {
   return Graph::from_parts(std::move(out), std::move(in), c.directed);
 }
 
+namespace {
+
+PartitionedGraph read_part(Cache& c, const std::vector<edge_t>& out_offsets,
+                           const std::vector<edge_t>& in_offsets, Partition partition, int part) {
+  PartitionedGraph result;
+  result.partition = std::move(partition);
+  const auto mine = [&](std::size_t v) { return result.partition.owner[v] == part; };
+  Adjacency out = read_rows(c, 0, out_offsets, mine);
+  Adjacency in = c.directed ? read_rows(c, 1, in_offsets, mine) : Adjacency{};
+  result.graph = Graph::from_parts(std::move(out), std::move(in), c.directed);
+  return result;
+}
+
+}  // namespace
+
 PartitionedGraph load_binary_partition(const std::string& path, PartitionKind kind, int parts,
                                        int part) {
   Cache c = open_cache(path);
   const std::vector<edge_t> out_offsets = read_offsets(c, 0);
   std::vector<edge_t> in_offsets;
   if (c.directed) in_offsets = read_offsets(c, 1);
-  PartitionedGraph result;
-  result.partition =
-      make_partition(kind, parts, out_offsets, c.directed ? &in_offsets : nullptr);
-  const auto mine = [&](std::size_t v) { return result.partition.owner[v] == part; };
-  Adjacency out = read_rows(c, 0, out_offsets, mine);
-  Adjacency in = c.directed ? read_rows(c, 1, in_offsets, mine) : Adjacency{};
-  result.graph = Graph::from_parts(std::move(out), std::move(in), c.directed);
-  return result;
+  return read_part(c, out_offsets, in_offsets,
+                   make_partition(kind, parts, out_offsets, c.directed ? &in_offsets : nullptr),
+                   part);
+}
+
+PartitionedGraph load_binary_partition(const std::string& path, Partition partition, int part) {
+  Cache c = open_cache(path);
+  const std::vector<edge_t> out_offsets = read_offsets(c, 0);
+  std::vector<edge_t> in_offsets;
+  if (c.directed) in_offsets = read_offsets(c, 1);
+  if (partition.owner.size() + 1 != out_offsets.size()) {
+    throw std::invalid_argument("partition does not match the graph");
+  }
+  return read_part(c, out_offsets, in_offsets, std::move(partition), part);
 }
 
 }  // namespace pga
