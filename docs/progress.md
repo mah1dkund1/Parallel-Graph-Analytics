@@ -84,3 +84,12 @@ There are **no final measurements yet**. The only timings are small trial runs i
   profiled (communication share grows with ranks in weak scaling).
 - Next: explain H3/H6/H7 results (perf, -fopt-info-vec), METIS, GAP comparison, ThreadSanitizer,
   plots, report.
+
+## Correction, 5 December: MPI results were invalid
+
+- Found while checking why MPI was slower than one rank: the runner set OMP_PROC_BIND=close
+  for every rank, so all ranks shared one core (LiveJournal PageRank, 4 ranks: 5708 ms
+  pinned, 2056 ms unpinned, 1 rank 2319 ms). Fixed in run_experiments.py (no OpenMP pinning
+  for MPI jobs). Old h7/weak moved to results/i7-14700/invalid-mpi-pinning-bug. The earlier
+  note "MPI never beats one rank" is withdrawn. h7 and weak are being rerun.
+- h1-h6 are single-process and were not affected.

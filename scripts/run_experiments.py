@@ -122,9 +122,12 @@ class Runner:
             return {tuple(row[k] for k in KEY_FIELDS) for row in csv.DictReader(f)}
 
     # --- running ----------------------------------------------------------------
-    def env(self, threads):
+    def env(self, threads, ranks=1):
         env = dict(os.environ)
-        if self.args.pin:
+        # With several MPI ranks every rank would bind its first thread to the same
+        # place (all ranks see the same place list), so they would share one core.
+        # Ranks are left to the scheduler (mpirun --bind-to none).
+        if self.args.pin and ranks == 1:
             env["OMP_PROC_BIND"] = "close"
             env["OMP_PLACES"] = "cores" if threads <= self.physical else "threads"
         return env
@@ -208,7 +211,7 @@ class Runner:
             start = time.time()
             try:
                 result = subprocess.run(cmd, capture_output=True, text=True,
-                                        env=self.env(threads), timeout=self.args.timeout)
+                                        env=self.env(threads, ranks if (ranks > 1 or backend == "mpi") else 1), timeout=self.args.timeout)
                 ok = result.returncode == 0
                 detail = result.stdout[-300:] + result.stderr[-300:]
             except subprocess.TimeoutExpired:

@@ -2,9 +2,7 @@
 
 4 December 2026. Docker container restricted to CPUs 0-15 (8 P-cores, 2 hardware threads
 each), machine shared with other users. `scripts/check_results.py`: 492 rows, 0 unreliable,
-0 with a wrong answer. h1-h6 and h7 for web-Google and most of roadNet-CA used 10 repeats;
-the rest of h7 (LiveJournal, Orkut, part of roadNet-CA) and `weak` used 3 repeats, so treat
-those rows as **trial** (see the `runs` column). Tables below are medians from the CSV files;
+0 with a wrong answer (before the MPI rerun). h1-h6 used 10 repeats. Tables below are medians from the CSV files;
 ratios above 1 mean the first-named variant is slower.
 
 ## H2: OpenMP strong scaling
@@ -95,44 +93,8 @@ Edge-balanced advance is mostly not faster than vertex-mapped here.
 
 SIMD is between 0.97x and 1.09x of scalar: no meaningful gain.
 
-## H7: MPI, speedup over 1 rank (2 / 4 / 8 ranks), one machine
+## H7 and weak scaling
 
-Values below 1 mean slower than one rank. Every row of the table shows this except
-roadNet-CA pagerank/bfs/sssp/cc with block or degree at 2 ranks (about 1.0 to 1.33).
-Rows with 3 repeats: soc-LiveJournal1, com-orkut, part of roadNet-CA (trial).
-Block / hash / degree partitioning, time at 1 rank in ms:
-
-| dataset | alg | 1 rank ms | block | hash | degree |
-|---|---|---|---|---|---|
-| web-Google | pagerank | 260 | 0.82/0.42/0.13 | 0.74/0.30/0.11 | 0.83/0.40/0.14 |
-| web-Google | bfs | 41 | 0.72/0.09/0.02 | 0.55/0.09/0.03 | 0.73/0.09/0.03 |
-| web-Google | sssp | 235 | 0.62/0.23/0.10 | 0.51/0.21/0.09 | 0.63/0.24/0.09 |
-| web-Google | cc | 191 | 0.54/0.22/0.11 | 0.41/0.21/0.10 | 0.59/0.23/0.11 |
-| roadNet-CA | pagerank | 315 | 1.33/0.65/0.14 | 0.72/0.31/0.08 | 1.33/0.64/0.14 |
-| roadNet-CA | bfs | 61 | 1.08/0.01/0.00 | 0.67/0.01/0.00 | 1.02/0.01/0.00 |
-| roadNet-CA | sssp | 1234 | 1.00/0.13/0.04 | 0.31/0.09/0.03 | 1.00/0.13/0.04 |
-| roadNet-CA | cc | 1160 | 1.26/0.16/0.06 | 0.17/0.06/0.03 | 1.22/0.18/0.05 |
-| soc-LiveJournal1 | pagerank | 2564 | 0.79/0.44/0.23 | 0.61/0.32/0.15 | 0.75/0.43/0.22 |
-| soc-LiveJournal1 | bfs | 672 | 0.74/0.43/0.17 | 0.59/0.38/0.15 | 0.75/0.42/0.15 |
-| soc-LiveJournal1 | sssp | 3441 | 0.82/0.49/0.25 | 0.50/0.32/0.21 | 0.72/0.39/0.25 |
-| soc-LiveJournal1 | cc | 1273 | 0.71/0.39/0.20 | 0.50/0.34/0.18 | 0.67/0.37/0.18 |
-| com-orkut | pagerank | 5422 | 0.73/0.44/0.31 | 0.65/0.36/0.21 | 0.72/0.44/0.29 |
-| com-orkut | bfs | 1038 | 0.79/0.41/0.22 | 0.48/0.33/0.20 | 0.77/0.42/0.21 |
-| com-orkut | sssp | 4936 | 0.74/0.40/0.26 | 0.43/0.27/0.19 | 0.71/0.38/0.23 |
-| com-orkut | cc | 1191 | 0.60/0.32/0.20 | 0.33/0.23/0.15 | 0.59/0.33/0.20 |
-
-Hash partitioning is the worst everywhere; block and degree are close. On one machine,
-MPI never beat one rank except roadNet-CA at 2 ranks. Not yet explained; it should be
-profiled before claiming a cause.
-
-## Weak scaling (Kronecker, 1/2/4/8 ranks, 3 repeats, trial), median ms
-
-| graph (ranks) | pagerank block | pagerank hash | pagerank degree | bfs block | bfs hash | bfs degree |
-|---|---|---|---|---|---|---|
-| kron18 (1) | 129.4 | 128.3 | 130.1 | 16.7 | 17.3 | 17.2 |
-| kron19 (2) | 372.1 | 389.4 | 372.3 | 68.4 | 104.1 | 68.8 |
-| kron20 (4) | 1412.8 | 1573.0 | 1363.0 | 303.0 | 395.5 | 307.0 |
-| kron21 (8) | 7202.8 | 8444.7 | 6884.0 | 1726.4 | 1849.8 | 1968.4 |
-
-Ideal weak scaling would stay flat; time grows 53x to 56x for PageRank (block 55.7x, degree 52.9x, hash 65.8x) from 1 to 8 ranks. The
-communication share rises from 0.9% to about 35-39% (pagerank) and 6% to 46-57% (bfs).
+The first H7 and weak-scaling results were wrong: the runner pinned every MPI rank to the
+same core. They are kept in [invalid-mpi-pinning-bug](invalid-mpi-pinning-bug/README.md) and
+must not be quoted. The runner is fixed and both suites are being rerun (tables to follow).
