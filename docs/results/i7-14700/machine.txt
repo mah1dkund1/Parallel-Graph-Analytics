@@ -1,0 +1,12 @@
+date: 2026-12-04T15:39:40.384572
+cpu: Intel(R) Core(TM) i7-14700
+physical cores: 8 (runner reports 20: lscpu ignores the container CPU limit; run restricted to CPUs 0-15 = 8 P-cores x 2 threads)
+logical cpus: 16 (cpuset)
+memory kB: 32010844
+os: Linux-7.0.0-44-generic-x86_64-with-glibc2.39
+compiler: c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+mpi: Open MPI v4.1.6
+git commit: unavailable
+pinning: OMP_PROC_BIND=close, OMP_PLACES=cores (threads beyond the core count)
+repeat: 10, warmup: 1
+quiet-machine check: probe at most 1.25x its best time

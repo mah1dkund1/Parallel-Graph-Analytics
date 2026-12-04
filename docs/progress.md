@@ -59,3 +59,10 @@ There are **no final measurements yet**. The only timings are small trial runs i
 - One run failed: com-orkut SSSP with 4 MPI ranks timed out after 1800 s (`failures.log`).
 - Some large MPI configurations were skipped because the machine was busy (`busy.log`).
 - Rejected first-pass rows are kept in `rejected.csv`.
+
+## H2 on 8 performance cores (4 December, i7-14700 lab PC)
+
+- Built in Docker (no compiler on this PC), 86 tests pass, all five datasets converted.
+- Suite h2 run with 1, 2, 4, 8, 16 threads pinned to the 8 P-cores: 96 rows, all correct,
+  none unstable. Results and table in [results/i7-14700](results/i7-14700/README.md).
+- Remaining suites (h1, h3-h7, weak) can be rerun on this machine the same way.
