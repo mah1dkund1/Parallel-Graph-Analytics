@@ -87,6 +87,7 @@ class Runner:
         self.ran = 0
         self.skipped = 0
         self.busy = 0
+        self.unstable = 0
         # Best probe time ever seen on this machine: the idle reference. It is kept in the
         # results folder, so a later run on a busy machine still compares with an idle one.
         self.baseline_path = os.path.join(args.out, "probe_baseline.json")
@@ -172,9 +173,10 @@ class Runner:
         if not self.available(dataset):
             return
 
+        tmp = os.path.join(self.args.out, ".attempt.csv")
         common = [self.dataset_path(dataset), algorithm, "--dataset", dataset,
                   "--repeat", str(self.args.repeat), "--warmup", str(self.args.warmup),
-                  "--threads", str(threads), "--csv", out]
+                  "--threads", str(threads), "--csv", tmp]
         if iterations:
             common += ["--iterations", str(iterations)]
         if ranks > 1 or backend == "mpi":
@@ -194,20 +196,61 @@ class Runner:
         if self.args.dry_run:
             print("  would run:", " ".join(cmd))
             return
-        start = time.time()
-        try:
-            result = subprocess.run(cmd, capture_output=True, text=True, env=self.env(threads),
-                                    timeout=self.args.timeout)
-            ok = result.returncode == 0
-            detail = result.stdout[-300:] + result.stderr[-300:]
-        except subprocess.TimeoutExpired:
-            ok, detail = False, f"timed out after {self.args.timeout}s"
-        self.ran += 1
-        print(f"  {'ok  ' if ok else 'FAIL'} {label}  [{time.time() - start:.0f}s]", flush=True)
-        if not ok:
-            self.failures += 1
-            with open(os.path.join(self.args.out, "failures.log"), "a") as f:
-                f.write(f"{datetime.datetime.now().isoformat()} {' '.join(cmd)}\n{detail}\n\n")
+
+        # A run counts when its repeats agree (the median is close to the fastest repeat),
+        # which also shows that nothing disturbed it. Otherwise it is repeated; if no
+        # attempt is stable, the fastest median is kept and listed in unstable.log.
+        best = None  # (median, csv row text, header text)
+        clean = False
+        for attempt in range(1, self.args.attempts + 1):
+            if os.path.exists(tmp):
+                os.remove(tmp)
+            start = time.time()
+            try:
+                result = subprocess.run(cmd, capture_output=True, text=True,
+                                        env=self.env(threads), timeout=self.args.timeout)
+                ok = result.returncode == 0
+                detail = result.stdout[-300:] + result.stderr[-300:]
+            except subprocess.TimeoutExpired:
+                ok, detail = False, f"timed out after {self.args.timeout}s"
+            self.ran += 1
+            if not ok or not os.path.exists(tmp):
+                print(f"  FAIL {label}  [{time.time() - start:.0f}s]", flush=True)
+                self.failures += 1
+                with open(os.path.join(self.args.out, "failures.log"), "a") as f:
+                    f.write(f"{datetime.datetime.now().isoformat()} {' '.join(cmd)}{chr(10)}"
+                            f"{detail}{chr(10)}{chr(10)}")
+                return
+            with open(tmp, newline="") as f:
+                header, row = f.read().splitlines()[:2]
+            fields = dict(zip(header.split(","), row.split(",")))
+            low, median, high = (float(fields[k]) for k in ("min_ms", "median_ms", "max_ms"))
+            stable = median <= self.args.spread * low and high <= 3 * median
+            print(f"  {'ok  ' if stable else 'redo'} {label}  [{time.time() - start:.0f}s]"
+                  f"{'' if stable else '  unstable (median/min %.2f)' % (median / low)}",
+                  flush=True)
+            if best is None or median < best[0]:
+                best = (median, row, header)
+            if stable:
+                clean = True
+                break
+            if attempt < self.args.attempts and not self.wait_until_quiet(
+                    ranks * threads, label + " (retry)"):
+                break
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        if best is None:
+            return
+        fresh = not os.path.exists(out)
+        with open(out, "a") as f:
+            if fresh:
+                f.write(best[2] + chr(10))
+            f.write(best[1] + chr(10))
+        if not clean:
+            self.unstable += 1
+            with open(os.path.join(self.args.out, "unstable.log"), "a") as f:
+                f.write(f"{datetime.datetime.now().isoformat()} {suite} {label}: kept the "
+                        f"best of {self.args.attempts} attempts{chr(10)}")
 
     # --- suites -----------------------------------------------------------------
     def datasets(self):
@@ -325,6 +368,10 @@ def main():
                     help="run only while a probe is at most this many times its best time")
     ap.add_argument("--patience", type=int, default=180,
                     help="seconds to wait for a quiet machine before skipping a run")
+    ap.add_argument("--attempts", type=int, default=3,
+                    help="tries per configuration when a run is disturbed or unstable")
+    ap.add_argument("--spread", type=float, default=1.5,
+                    help="a run is stable if its median is at most this times its fastest repeat")
     ap.add_argument("--no-probe", action="store_true", help="measure even if the machine is busy")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
@@ -360,7 +407,10 @@ def main():
         getattr(runner, name)()
     print(f"done in {time.time() - start:.0f}s: {runner.ran} run, {runner.skipped} already "
           f"finished, {runner.failures} failed, {runner.busy} skipped because the machine "
-          f"was busy", flush=True)
+          f"was busy, {runner.unstable} unstable", flush=True)
+    if runner.unstable:
+        print(f"{runner.unstable} runs never settled: listed in "
+              f"{os.path.join(args.out, 'unstable.log')}")
     if runner.busy:
         print(f"run the same command again to retry them; see {os.path.join(args.out, 'busy.log')}")
     if runner.failures:
