@@ -1,0 +1,3 @@
+2026-12-04T14:56:57.805673 mpirun --bind-to none -n 4 /home/mahid/.cache/pga-tools/build-rel/pga_mpi /home/mahid/.cache/pga-tools/data/com-orkut.bin sssp --dataset com-orkut --repeat 10 --warmup 1 --threads 1 --csv docs/results/laptop/.attempt.csv --partition block
+timed out after 1800s
+

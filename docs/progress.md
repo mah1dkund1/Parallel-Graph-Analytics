@@ -49,3 +49,13 @@ There are **no final measurements yet**. The only timings are small trial runs i
 
 - Whether the lab machines allow `mpirun` across nodes and how many cores they have.
 - Which course rules apply to AI assistance; the report must disclose it as required.
+
+## First full laptop measurement (4 cores, 8 threads)
+
+- 404 rows over suites h1-h7 and weak, all with a correct answer.
+- 11 rows at 8 threads (mostly roadNet-CA) never settled: repeats disagree by more than
+  1.5x. They are listed by `scripts/check_results.py` and `unstable.log`; do not quote
+  them. H2 at 8 threads needs a lab machine with 8 physical cores.
+- One run failed: com-orkut SSSP with 4 MPI ranks timed out after 1800 s (`failures.log`).
+- Some large MPI configurations were skipped because the machine was busy (`busy.log`).
+- Rejected first-pass rows are kept in `rejected.csv`.

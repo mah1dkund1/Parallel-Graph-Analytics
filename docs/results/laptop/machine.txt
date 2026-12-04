@@ -1,0 +1,12 @@
+date: 2026-12-04T11:20:58.813076
+cpu: 11th Gen Intel(R) Core(TM) i7-1185G7 @ 3.00GHz
+physical cores: 4
+logical cpus: 8
+memory kB: 7992960
+os: Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.43
+compiler: c++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+mpi: Open MPI v5.0.10
+git commit: 56c315d
+pinning: OMP_PROC_BIND=close, OMP_PLACES=cores (threads beyond the core count)
+repeat: 10, warmup: 1
+quiet-machine check: probe at most 1.25x its best time

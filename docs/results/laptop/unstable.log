@@ -1,0 +1,6 @@
+2026-12-04T11:23:25.315308 h1 roadNet-CA bfs omp 8 1 edge push - 0: kept the best of 3 attempts
+2026-12-04T11:25:17.389753 h1 roadNet-CA sssp omp 8 1 edge push - 0: kept the best of 3 attempts
+2026-12-04T11:59:04.411261 h3 web-Google pagerank omp 8 1 edge push - 20: kept the best of 3 attempts
+2026-12-04T12:02:27.190259 h3 roadNet-CA bfs omp 8 1 vertex push - 0: kept the best of 3 attempts
+2026-12-04T12:04:36.945553 h3 roadNet-CA sssp omp 8 1 edge push - 0: kept the best of 3 attempts
+2026-12-04T12:17:29.067463 h5 web-Google sssp omp 8 1 edge push - 0: kept the best of 3 attempts
