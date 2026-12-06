@@ -105,3 +105,10 @@ outside the timed region. METIS is optional at build time (`PGA_METIS`, needs
 **25. MPI ranks are not pinned by OpenMP settings.** Setting OMP_PROC_BIND for every rank
 put all ranks on one core and made the first MPI measurements meaningless (see the
 correction in progress.md).
+
+**26. Cluster runs use one rank per computer.** Each rank runs 4 threads, the number of
+cores of the smaller machines, so adding a computer adds the same number of threads. The
+`onenode` suite repeats the same ranks and threads on the first computer alone; the
+difference is the cost of the network. The computers run WSL2 with mirrored networking,
+where `mpirun` hangs because hwloc probes X displays; `HWLOC_COMPONENTS=-gl` turns that
+probe off and is set for the tests and the cluster runs.

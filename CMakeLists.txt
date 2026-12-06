@@ -96,7 +96,7 @@ if(PGA_BUILD_TESTS)
                        --oversubscribe --bind-to none $<TARGET_FILE:pga_mpi_tests>)
       # The tests may run more threads than there are cores: waiting threads must sleep.
       set_tests_properties(mpi_${ranks}_ranks PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE
-                           ENVIRONMENT "OMP_WAIT_POLICY=passive")
+                           ENVIRONMENT "OMP_WAIT_POLICY=passive;HWLOC_COMPONENTS=-gl")
     endforeach()
   endif()
 endif()

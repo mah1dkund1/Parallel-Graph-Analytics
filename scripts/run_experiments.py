@@ -11,6 +11,8 @@ One suite per hypothesis:
   h6  SIMD versus scalar, on one core
   h7  MPI strong scaling and partitioning schemes
   weak  MPI weak scaling on Kronecker graphs
+  cluster  MPI over several computers, one rank on each (needs --hostfile)
+  onenode  the same ranks and threads as cluster, all on this computer
 
 Results are written to <out>/<suite>.csv. Finished runs are skipped, so an
 interrupted session can be started again with the same command. Only the Python
@@ -19,6 +21,7 @@ standard library is needed, so the script runs unchanged on a lab machine.
 Examples:
   scripts/run_experiments.py --suite h3 --quick        # a few minutes, small graphs
   scripts/run_experiments.py --suite all --out results/laptop
+  scripts/run_experiments.py --suite cluster,onenode --hostfile ~/pga-hosts --no-probe
 """
 import argparse
 import csv
@@ -83,6 +86,10 @@ class Runner:
         self.run_bin = os.path.join(args.build, "pga_run")
         self.mpi_bin = os.path.join(args.build, "pga_mpi")
         self.gen_bin = os.path.join(args.build, "pga_gen")
+        self.hosts = 0
+        if args.hostfile:
+            with open(args.hostfile) as f:
+                self.hosts = sum(1 for line in f if line.strip() and not line.startswith("#"))
         self.failures = 0
         self.ran = 0
         self.skipped = 0
@@ -170,7 +177,11 @@ class Runner:
         if key in self.done[suite]:
             self.skipped += 1
             return
-        if ranks * threads > self.logical and not self.args.oversubscribe:
+        cluster = suite == "cluster"
+        if cluster and ranks > self.hosts:
+            print(f"  skip {key}: needs {ranks} computers, have {self.hosts}", flush=True)
+            return
+        if not cluster and ranks * threads > self.logical and not self.args.oversubscribe:
             print(f"  skip {key}: needs {ranks * threads} CPUs, have {self.logical}", flush=True)
             return
         if not self.available(dataset):
@@ -184,7 +195,11 @@ class Runner:
             common += ["--iterations", str(iterations)]
         if ranks > 1 or backend == "mpi":
             cmd = ["mpirun", "--bind-to", "none", "-n", str(ranks)]
-            if ranks * threads > self.logical:
+            if cluster:
+                # One rank per computer. Open MPI's hwloc hangs under WSL without the variable.
+                cmd += ["--hostfile", self.args.hostfile, "--map-by", "node",
+                        "-x", "OMP_WAIT_POLICY=passive", "-x", "HWLOC_COMPONENTS=-gl"]
+            elif ranks * threads > self.logical:
                 cmd.append("--oversubscribe")
             cmd += [self.mpi_bin] + common + ["--partition", partition]
         else:
@@ -210,7 +225,7 @@ class Runner:
                 os.remove(tmp)
             start = time.time()
             try:
-                result = subprocess.run(cmd, capture_output=True, text=True,
+                result = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL,
                                         env=self.env(threads, ranks if (ranks > 1 or backend == "mpi") else 1), timeout=self.args.timeout)
                 ok = result.returncode == 0
                 detail = result.stdout[-300:] + result.stderr[-300:]
@@ -322,6 +337,21 @@ class Runner:
                 for p in self.args.partitions:
                     self.job("weak", f"kron{scale}", a, "mpi", 1, r, partition=p)
 
+    def distributed(self, suite, counts):
+        # The split makes no difference with one rank. Small graphs come first, so that an
+        # interrupted run still has complete results for them.
+        for d in self.datasets():
+            for a in ("pagerank", "bfs", "sssp", "cc"):
+                for r in counts:
+                    for p in self.args.partitions if r > 1 else ["block"]:
+                        self.job(suite, d, a, "mpi", self.args.rank_threads, r, partition=p)
+
+    def cluster(self):  # real network
+        self.distributed("cluster", range(1, self.hosts + 1))
+
+    def onenode(self):  # no network
+        self.distributed("onenode", range(2, self.hosts + 1))
+
     def machine_info(self):
         def run(*cmd):
             try:
@@ -349,9 +379,11 @@ class Runner:
 
 
 def main():
-    suites = ["h1", "h2", "h3", "h4", "h5", "h6", "h7", "weak"]
+    suites = ["h1", "h2", "h3", "h4", "h5", "h6", "h7", "weak", "cluster", "onenode"]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    ap.add_argument("--suite", default="all", help="h1..h7, weak, or all (default)")
+    ap.add_argument("--suite", default="all", help="h1..h7, weak, cluster, onenode, or all (default: h1..h7, weak)")
+    ap.add_argument("--hostfile", help="Open MPI hostfile for the cluster suites, one line per computer")
+    ap.add_argument("--rank-threads", type=int, default=4, help="threads per rank in the cluster suites")
     ap.add_argument("--build", default=os.path.join(ROOT, "build"), help="build directory")
     ap.add_argument("--data", default=os.path.join(ROOT, "data"), help="folder with .bin graphs")
     ap.add_argument("--out", default=os.path.join(ROOT, "results", "local"))
@@ -386,10 +418,12 @@ def main():
     for binary in ("pga_run", "pga_mpi", "pga_gen"):
         if not os.path.exists(os.path.join(args.build, binary)):
             sys.exit(f"error: {binary} is not built in {args.build}")
-    chosen = suites if args.suite == "all" else args.suite.split(",")
+    chosen = suites[:-2] if args.suite == "all" else args.suite.split(",")
     unknown = [s for s in chosen if s not in suites]
     if unknown:
         sys.exit(f"error: unknown suite {unknown}; choose from {suites}")
+    if not args.hostfile and {"cluster", "onenode"} & set(chosen):
+        sys.exit("error: the cluster suites need --hostfile")
     os.makedirs(args.out, exist_ok=True)
 
     runner = Runner(args)

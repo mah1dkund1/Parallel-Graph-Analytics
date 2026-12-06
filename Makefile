@@ -48,7 +48,7 @@ DOCKER_CPUS := $(if $(CPUS),--cpuset-cpus=$(CPUS),)
 DRUN = docker run --rm -u $$(id -u):$$(id -g) $(DOCKER_CPUS) -e OMP_WAIT_POLICY=passive \
        -v $$PWD:/w -w /w $(IMAGE)
 
-.PHONY: help build test data experiments h1 h2 h3 h4 h5 h6 h7 weak check machine-note \
+.PHONY: help build test data experiments h1 h2 h3 h4 h5 h6 h7 weak check cluster cluster-check machine-note \
         perf perf-show gap gap-fetch gap-build gap-data gap-run \
         docker-image docker-build docker-test docker-data docker-experiments docker-perf docker-gap \
         clean
@@ -74,6 +74,14 @@ experiments: build
 
 h1 h2 h3 h4 h5 h6 h7 weak: build
 > $(RUN) --suite $@
+
+# Several computers: see "Running on several computers" in README.md.
+HOSTFILE ?= $(HOME)/pga-hosts
+cluster-check:
+> mpirun --hostfile $(HOSTFILE) --map-by node -n $$(grep -c . $(HOSTFILE)) -x HWLOC_COMPONENTS=-gl hostname
+
+cluster: build
+> $(RUN) --suite cluster,onenode --hostfile $(HOSTFILE) --no-probe
 
 check:
 > python3 scripts/check_results.py $(OUT)

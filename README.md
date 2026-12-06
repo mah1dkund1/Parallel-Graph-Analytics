@@ -85,6 +85,26 @@ Keep ranks times threads at or below the number of cores: waiting OpenMP threads
 spin, so an overloaded machine becomes very slow. If you must overload it, set
 `OMP_WAIT_POLICY=passive`.
 
+## Running on several computers
+
+All computers need the same Linux user name, the same Open MPI version, this repository
+built at the same path, and the same `.bin` graphs in `data/`. The first computer must
+reach the others over SSH without a password. List them in a hostfile, the starting
+computer first:
+
+```bash
+printf 'node0 slots=6
+node1 slots=4
+node2 slots=4
+' > ~/pga-hosts
+make cluster-check        # must print the name of every computer
+mpirun --hostfile ~/pga-hosts --map-by node --bind-to none -n 3 -x HWLOC_COMPONENTS=-gl   ./build/pga_mpi data/web-Google.bin pagerank --iterations 20 --threads 4 --partition metis
+make cluster MACHINE=cluster    # all cluster measurements, in docs/results/cluster
+```
+
+On WSL2, set `networkingMode=mirrored` in `.wslconfig`. If `mpirun` hangs there, run
+`export HWLOC_COMPONENTS=-gl` first.
+
 ## Layout
 
 ```
