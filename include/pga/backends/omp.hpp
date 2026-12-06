@@ -1,4 +1,4 @@
-// Bulk synchronous OpenMP backend: lock-free output frontier, vertex or edge
+// Bulk synchronous OpenMP backend: lock free output frontier, vertex or edge
 // balanced push, pull, and direction switching.
 #pragma once
 
@@ -43,7 +43,7 @@ class AtomicBits {
   std::vector<std::uint64_t> words_;
 };
 
-// Joins per-thread buffers into one array without a lock: a prefix sum over the
+// Joins per thread buffers into one array without a lock: a prefix sum over the
 // buffer sizes gives each thread its offset, then all threads copy at once.
 // Call from inside a parallel region, once per thread.
 template <class T>
@@ -113,7 +113,7 @@ void for_edge_range(const Graph& g, vertex_t src, edge_t first, edge_t last, Fn&
   });
 }
 
-// Per-thread edge counts of one superstep.
+// Per thread edge counts of one superstep.
 class Work {
  public:
   explicit Work(int threads) : edges_(static_cast<std::size_t>(threads)) {}

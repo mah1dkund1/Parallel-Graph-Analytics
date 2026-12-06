@@ -1,4 +1,4 @@
-// Shared-memory runner and benchmark: loads a graph, runs one algorithm on one
+// Shared memory runner and benchmark: loads a graph, runs one algorithm on one
 // backend several times, checks every answer against the serial reference.
 #include <omp.h>
 

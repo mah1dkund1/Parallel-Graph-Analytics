@@ -18,7 +18,7 @@
 namespace pga {
 namespace async {
 
-// A first-in first-out queue of chunks. Threads touch it once per chunk, so the
+// A first in first out queue of chunks. Threads touch it once per chunk, so the
 // lock is rarely contended.
 class Worklist {
  public:
@@ -57,7 +57,7 @@ inline SparseFrontier make_full_frontier(const policy::OmpAsync& p, const Graph&
 // Runs until no vertex is queued or being processed. Returns 0: there are no
 // supersteps.
 //
-// Correctness of the hand-off: a vertex is on the worklist at most once, tracked
+// Correctness of the hand off: a vertex is on the worklist at most once, tracked
 // by a flag. A thread clears the flag (acquire/release exchange) before reading
 // the vertex state. A thread that improves the state afterwards finds the flag
 // clear and queues the vertex again; one that improved it before the exchange is

@@ -4,7 +4,7 @@ Scripts: `scripts/perf/profile.sh` (originally two scripts; run inside the pga-p
 root with `--cap-add=PERFMON --cap-add=SYS_ADMIN`). One run each, soc-LiveJournal1,
 3 repeats + 1 warmup. **Counters cover the whole process** (graph loading and, for pga_mpi,
 the serial reference on rank 0 as well as the timed runs), so they show tendencies, not exact
-per-kernel costs. Treat as trial. Counter values are `cpu_core` (P-core) events.
+per kernel costs. Treat as trial. Counter values are `cpu_core` (P core) events.
 
 ## H6: why SIMD is not faster (PageRank, 1 thread)
 
@@ -20,9 +20,9 @@ The gather kernel executes 17% fewer instructions but also has a lower IPC, so c
 only 5%. About a fifth of all cache references miss for both. The loop is limited by the
 irregular loads (`rank[neighbour]`), not by the number of arithmetic instructions, so
 vectorising the addition cannot help much. Supported by these counters; not proven by a
-per-loop breakdown.
+per loop breakdown.
 
-## H3: vertex-mapped vs edge-balanced (connected components, 16 threads)
+## H3: vertex mapped vs edge balanced (connected components, 16 threads)
 
 | | vertex | edge |
 |---|---|---|
@@ -31,8 +31,8 @@ per-loop breakdown.
 | IPC | 0.55 | 0.65 |
 | cache misses / references | 31.8% | 36.2% |
 
-Edge-balanced advance executes 13% more instructions (the splitting work) and is 18% slower
-here. The whole-process cycles are dominated by 16 threads waiting, so they are not compared.
+Edge balanced advance executes 13% more instructions (the splitting work) and is 18% slower
+here. The whole process cycles are dominated by 16 threads waiting, so they are not compared.
 
 ## MPI: where the time goes (PageRank, 20 iterations, block unless stated)
 
@@ -46,8 +46,8 @@ here. The whole-process cycles are dominated by 16 threads waiting, so they are 
 | cache misses / references | 20.5% | 49.2% | 62.0% |
 
 8 ranks use 6.8x the cycles of one rank for 1.26x less time. `perf record` of the 8-rank run
-(`mpi8.top.txt`): the largest single symbols are the neighbour-sum kernel (18%), the Open MPI
-shared-memory transport `mca_btl_vader` (about 17% across addresses) and `opal_progress`
+(`mpi8.top.txt`): the largest single symbols are the neighbour sum kernel (18%), the Open MPI
+shared memory transport `mca_btl_vader` (about 17% across addresses) and `opal_progress`
 (6.6%), i.e. a large part of the CPU time is spent in message passing and polling, in line
 with the 72% communication share. METIS lowers the edge cut by 67% and the time by 20%
 relative to block. The extra instructions at 8 ranks include polling loops, so the

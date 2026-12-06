@@ -31,7 +31,7 @@ inline void neighbor_sum(const policy::OmpSimd& p, const Graph& g,
   }
 }
 
-// fn must be a pure per-vertex update: iterations may run in vector lanes.
+// fn must be a pure per vertex update: iterations may run in vector lanes.
 template <class Fn>
 void compute(const policy::OmpSimd& p, const Graph& g, Fn&& fn) {
 #pragma omp parallel for simd num_threads(omp::team_size(p.threads)) schedule(static)

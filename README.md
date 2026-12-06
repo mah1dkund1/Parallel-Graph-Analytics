@@ -3,7 +3,7 @@
 One algorithm, every backend: a CPU framework in C++20 where each graph algorithm
 is written once and runs on serial, OpenMP, SIMD and MPI backends.
 
-It extends the abstraction of *Essentials of Parallel Graph Analytics* (Osama,
+It extends the abstraction of **Essentials of Parallel Graph Analytics** (Osama,
 Porumbescu and Owens, GrAPL 2022, [DOI](https://doi.org/10.1109/IPDPSW55747.2022.00061),
 [arXiv](https://arxiv.org/abs/2212.08200)). Semester project for Parallel and
 Distributed Computing, group Sentinel.
@@ -12,26 +12,29 @@ Distributed Computing, group Sentinel.
 
 | Backend | `--backend` | Idea |
 | --- | --- | --- |
-| Best serial code | `baseline` | Queue BFS, Dijkstra, power iteration, union-find |
+| Best serial code | `baseline` | Queue BFS, Dijkstra, power iteration, union find |
 | Serial abstraction | `seq` | The operators on one thread |
-| Paper-style | `mutex` | Parallel frontier loop with one mutex on the output |
-| `omp_bsp` | `omp` | Lock-free frontier, vertex or edge balanced, push, pull or automatic |
+| Paper style | `mutex` | Parallel frontier loop with one mutex on the output |
+| `omp_bsp` | `omp` | Lock free frontier, vertex or edge balanced, push, pull or automatic |
 | `omp_async` | `async` | No barriers, shared worklist |
 | `omp_simd` | `simd` | `omp_bsp` with AVX2 and vectorised dense kernels |
-| `mpi_bsp` | `pga_mpi` | MPI and OpenMP, with block, hash or degree-balanced partitions |
+| `mpi_bsp` | `pga_mpi` | MPI and OpenMP, with block, hash, equal edges or METIS partitions |
 
-Algorithms: breadth-first search, single-source shortest paths, PageRank and
+Algorithms: breadth first search, single source shortest paths, PageRank and
 weakly connected components. All of them run on every backend.
 
-Performance measurements are still to be done.
+The measurements are in [docs/results](docs/results/README.md) and the verdict on each
+hypothesis in [docs/hypotheses.md](docs/hypotheses.md). The report and slides are in
+[report-and-slides](report-and-slides).
 
 ## Build
 
-Needs Linux or WSL2, GCC 13 or newer, CMake 3.22 or newer and Git.
+Needs Linux or WSL2, GCC 13 or newer, CMake 3.22 or newer and Git. Tested with Ubuntu 24.04,
+GCC 13.3, Open MPI 4.1.6 and METIS 5.
 
 ```bash
 sudo apt update
-sudo apt install build-essential cmake git libgtest-dev libopenmpi-dev openmpi-bin
+sudo apt install build-essential cmake git libgtest-dev libopenmpi-dev openmpi-bin libmetis-dev
 
 cmake -B build
 cmake --build build -j
@@ -41,6 +44,42 @@ ctest --test-dir build --output-on-failure
 Without `libgtest-dev`, CMake downloads GoogleTest. Without MPI, everything else
 still builds. Options: `-DPGA_SANITIZE=ON` (AddressSanitizer and UBSan; MPI tests
 are left out), `-DPGA_WERROR=ON`, `-DPGA_MPI=OFF`, `-DPGA_BUILD_TESTS=OFF`.
+
+## Quick start with the included test graph
+
+```bash
+./build/pga_run examples/small.txt sssp --backend omp --threads 2
+mpirun -n 2 ./build/pga_mpi examples/small.txt bfs
+```
+
+### Input format
+
+A text file with one edge per line: the start vertex, the end vertex and, if wanted, a cost,
+separated by spaces. Vertices are numbered from 0. Lines starting with `#` are ignored.
+Matrix Market files (`.mtx`) and our binary cache (`.bin`) also work.
+
+### Expected output
+
+Each program prints one value per line and ends with `valid yes`, which means the answer
+matched the serial one. The first command prints (times differ between computers):
+
+```
+vertices 6
+edges 8
+directed yes
+source 0
+median_ms 0.018
+min_ms 0.018
+max_ms 0.018
+mteps 0.44
+supersteps 4
+edges_inspected 11
+imbalance 1.000
+valid yes
+```
+
+`median_ms` is the time in milliseconds and `mteps` is millions of edges per second. MPI runs also
+print the share of time spent communicating, the bytes sent and the share of edges cut.
 
 ## Run
 
@@ -93,12 +132,14 @@ reach the others over SSH without a password. List them in a hostfile, the start
 computer first:
 
 ```bash
-printf 'node0 slots=6
+cat > ~/pga-hosts <<EOF
+node0 slots=6
 node1 slots=4
 node2 slots=4
-' > ~/pga-hosts
+EOF
 make cluster-check        # must print the name of every computer
-mpirun --hostfile ~/pga-hosts --map-by node --bind-to none -n 3 -x HWLOC_COMPONENTS=-gl   ./build/pga_mpi data/web-Google.bin pagerank --iterations 20 --threads 4 --partition metis
+mpirun --hostfile ~/pga-hosts --map-by node --bind-to none -n 3 -x HWLOC_COMPONENTS=-gl \
+  ./build/pga_mpi data/web-Google.bin pagerank --iterations 20 --threads 4 --partition metis
 make cluster MACHINE=cluster    # all cluster measurements, in docs/results/cluster
 ```
 
@@ -113,8 +154,11 @@ include/pga/backends/   one header per backend
 include/pga/algorithms/ algorithms, written once
 src/                    graph, I/O, partitioning, baselines, validators, AVX2
 apps/                   runners and graph generator
+examples/               a small test graph
+scripts/                dataset download, experiments and checks
 tests/                  unit and MPI tests
-docs/                   design notes, proposal and slides
+docs/                   design notes, results, proposal and sources of the report
+report-and-slides/      final report and slides
 ```
 
 Read [docs/design.md](docs/design.md) before changing a backend or an algorithm.
@@ -126,7 +170,7 @@ holds the measurements.
 
 | Member | Main responsibility |
 | --- | --- |
-| Syed Ahmar Ali | Core abstraction, `omp_bsp`, lock-free frontier, load balancing |
+| Syed Ahmar Ali | Core abstraction, `omp_bsp`, lock free frontier, load balancing |
 | Abdul Mahid | `mpi_bsp`, partitioning, distributed frontier exchange |
 | Ahmed Ijaz | Baselines and validators, `omp_async`, `omp_simd`, benchmarks and plots |
 
@@ -139,4 +183,9 @@ The design follows the paper above. The authors' repositories
 ([essentials-cpp](https://github.com/gunrock/essentials-cpp),
 [essentials](https://github.com/gunrock/essentials), Apache 2.0) are design
 references; no code from them is copied here. Tests use
-[GoogleTest](https://github.com/google/googletest).
+[GoogleTest](https://github.com/google/googletest), MPI uses
+[Open MPI](https://www.open-mpi.org), and one way of splitting graphs uses
+[METIS](https://github.com/KarypisLab/METIS). The
+[GAP Benchmark Suite](https://github.com/sbeamer/gapbs) was run unmodified for comparison. Graphs
+come from [SNAP](https://snap.stanford.edu/data) and [SuiteSparse](https://sparse.tamu.edu);
+synthetic graphs follow [Graph500](https://graph500.org).

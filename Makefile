@@ -13,7 +13,7 @@
 #   BUILD    build directory                       (default build)
 #   DATA     directory with the .bin graphs        (default data)
 #   MACHINE  results go to docs/results/$(MACHINE) (default: host name)
-#   CPUS     CPU list to restrict measurements to, e.g. 0-15 = 8 P-cores with 2 threads each
+#   CPUS     CPU list to restrict measurements to, e.g. 0-15 = 8 P cores with 2 threads each
 #            (taskset on the host, --cpuset-cpus in Docker). Leave empty for no restriction.
 #   THREADS  thread counts for the OpenMP suites   (default 1 2 4 8 16)
 #   REPEAT   measured repetitions per configuration (default 10; use 3 for a quick trial)
@@ -136,7 +136,7 @@ docker-data:
 docker-experiments:
 > $(DRUN) make experiments BUILD=$(BUILD) DATA=$(DATA) MACHINE=$(MACHINE) THREADS="$(THREADS)" REPEAT=$(REPEAT)
 
-# perf needs the performance-monitoring capability, which only root gets in a container;
+# perf needs the performance monitoring capability, which only root gets in a container;
 # the results are given back to the current user at the end.
 docker-perf:
 > docker run --rm $(DOCKER_CPUS) --cap-add=PERFMON --cap-add=SYS_ADMIN -v $$PWD:/w -w /w $(IMAGE) \

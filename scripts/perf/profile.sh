@@ -26,7 +26,7 @@ st() { name=$1; shift; echo "== $name"; "$P" stat -e $EV -o "$O/$name.stat" -- "
 
 # H6: scalar against SIMD, PageRank, one thread
 for b in omp simd; do st h6_$b "$B/pga_run" "$G" pagerank --backend $b --threads 1 $common; done
-# H3: vertex-mapped against edge-balanced, connected components, 16 threads
+# H3: vertex mapped against edge balanced, connected components, 16 threads
 for bal in vertex edge; do
   st h3_cc_$bal "$B/pga_run" "$G" cc --backend omp --balance $bal --threads 16 --repeat 3 --warmup 1 --dataset t
 done

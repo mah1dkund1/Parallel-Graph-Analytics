@@ -74,7 +74,7 @@ class Graph {
   bool directed_ = true;
 };
 
-// Replaces every weight with a pseudo-random integer in [1, max_weight]. The
+// Replaces every weight with a pseudorandom integer in [1, max_weight]. The
 // weight depends only on (seed, src, dst), so every backend and every MPI rank
 // gets the same value. Undirected graphs get the same weight in both directions.
 // Pass an rvalue to reuse the arrays instead of copying a large graph.

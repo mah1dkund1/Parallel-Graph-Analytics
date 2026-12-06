@@ -3,7 +3,7 @@
 #
 #   scripts/setup_data.sh [data-dir] [build-dir]
 #
-# Needs curl, gzip, tar and a built pga_convert. Re-running skips finished steps.
+# Needs curl, gzip, tar and a built pga_convert. Rerunning skips finished steps.
 # The downloads are about 750 MB; converting com-Orkut needs about 4 GB of memory.
 set -euo pipefail
 

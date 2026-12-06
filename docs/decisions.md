@@ -33,21 +33,21 @@ Updates for remote vertices are merged per destination with `combine`, then sent
 BFS can stop at the first active neighbour. Other programs read every incoming edge,
 so they switch to pull only if the frontier holds more than half of all edges.
 
-**7. The paper-style baseline uses OpenMP threads, not `std::for_each` with a parallel
+**7. The paper style baseline uses OpenMP threads, not `std::for_each` with a parallel
 policy,** so thread counts can be controlled like in the other backends. It keeps the
 single mutex, atomic updates and no duplicate removal.
 
-**8. The asynchronous worklist is a first-in first-out queue of chunks behind one mutex,**
-taken once per chunk. A per-vertex flag keeps each vertex queued at most once; the flag
+**8. The asynchronous worklist is a first in first out queue of chunks behind one mutex,**
+taken once per chunk. A per vertex flag keeps each vertex queued at most once; the flag
 is cleared before the vertex is read, so no update is lost.
 
 ## Correctness
 
-**9. BFS validation is directed-aware.** The proposal says depths across an edge differ
+**9. BFS validation is directed aware.** The proposal says depths across an edge differ
 by at most one, which is only true for undirected graphs. We check
 `depth(v) <= depth(u) + 1` for each edge out of a reached vertex.
 
-**10. Shortest-path validation also requires an explaining edge.** "No edge can be
+**10. Shortest path validation also requires an explaining edge.** "No edge can be
 relaxed" alone accepts an answer of all zeros.
 
 **11. Components are weakly connected, and labels are checked as a partition.** On
@@ -55,13 +55,13 @@ directed graphs messages travel along both edge directions.
 
 **12. PageRank spreads the rank of vertices without outgoing edges evenly,** so ranks
 always sum to 1. Benchmarks run exactly 20 iterations (tolerance 0) and compare with
-the serial result at L1 distance below 1e-6; floating-point sums depend on order.
+the serial result at L1 distance below 1e-6; floating point sums depend on order.
 
 ## Data and experiments
 
 **13. Vertex ids of SNAP graphs are renumbered** so vertex counts match the published
 ones. LiveJournal still has slightly fewer (4,846,609 against 4,847,571) because
-self-loops and duplicate edges are removed.
+self loops and duplicate edges are removed.
 
 **14. Weights are seeded integers from 1 to 255,** computed from the endpoints, so every
 backend and MPI rank agrees, and undirected edges get one weight.
@@ -72,10 +72,10 @@ owns. Memory at load: Orkut peaks at 3.3 GB.
 **16. Weak scaling uses Kronecker scales 18 to 21,** not the 20 to 24 of the proposal,
 because 2^24 vertices do not fit on the development laptop.
 
-**17. Source vertex is the largest out-degree vertex,** so the search reaches most of
+**17. Source vertex is the largest out degree vertex,** so the search reaches most of
 the graph. One source per graph is used for timing.
 
-**18. Median of repeated runs after a warm-up; threads pinned** (`OMP_PROC_BIND=close`).
+**18. Median of repeated runs after a warm up; threads pinned** (`OMP_PROC_BIND=close`).
 Runs needing more CPUs than the machine has are skipped, not oversubscribed.
 
 ## Process

@@ -198,7 +198,7 @@ SparseFrontier superstep(const policy::MpiBsp& p, const Graph& g, const SparseFr
   {
     ScopedTimer timer(p.stats ? &p.stats->advance_seconds : nullptr);
     omp::Concatenator<vertex_t> join_local(threads), join_remote(threads);
-    // As in the shared-memory backend, tiny supersteps stay on one thread.
+    // As in the shared memory backend, tiny supersteps stay on one thread.
     std::uint64_t pending = in.size();
     for (std::size_t i = 0; i < in.size() && pending <= omp::serial_work; ++i) {
       pending += push_degree<P>(g, in[i]);

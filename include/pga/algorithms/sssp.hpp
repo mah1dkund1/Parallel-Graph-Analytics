@@ -1,4 +1,4 @@
-// Single-source shortest paths (frontier based), written once for every backend.
+// Single source shortest paths (frontier based), written once for every backend.
 #pragma once
 
 #include <algorithm>

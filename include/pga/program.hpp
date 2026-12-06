@@ -7,7 +7,7 @@
 //   emit(src, w)       runs where src lives, only reads the state of src
 //   apply(dst, msg)    runs where dst lives, only updates the state of dst
 //
-// Shared-memory backends call apply right after emit. The message-passing backend
+// Shared memory backends call apply right after emit. The message passing backend
 // sends (dst, msg) to the owner of dst and calls apply there. The algorithm code
 // is the same in both cases.
 #pragma once
@@ -51,7 +51,7 @@ constexpr bool is_bidirectional() {
 }
 
 // A program may declare `static constexpr bool early_exit = true` when one
-// update per vertex is final in level-synchronous order (BFS). Direction
+// update per vertex is final in level synchronous order (BFS). Direction
 // switching then expects pull to stop after the first active neighbour.
 template <class P>
 constexpr bool has_early_exit() {

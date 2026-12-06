@@ -3,9 +3,9 @@
 
 One suite per hypothesis:
 
-  h1  mutex frontier versus lock-free frontier, scaling with threads
+  h1  mutex frontier versus lock free frontier, scaling with threads
   h2  OpenMP strong scaling against the best serial code
-  h3  vertex-mapped versus edge-balanced advance
+  h3  vertex mapped versus edge balanced advance
   h4  push versus pull versus automatic direction switching
   h5  asynchronous versus bulk synchronous
   h6  SIMD versus scalar, on one core
@@ -143,7 +143,7 @@ class Runner:
         """Returns True when the machine is quiet enough to measure with `workers` CPUs."""
         if self.args.no_probe or self.args.dry_run:
             return True
-        # Always probe with every CPU: even a one-thread run suffers from other programs
+        # Always probe with every CPU: even a one thread run suffers from other programs
         # using cores, caches and memory bandwidth, and one probe process would not notice.
         workers = self.logical
         deadline = time.time() + self.args.patience

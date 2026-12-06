@@ -1,17 +1,17 @@
 # i7-14700, 8 performance cores: all suites
 
-4 December 2026. Docker container restricted to CPUs 0-15 (8 P-cores, 2 hardware threads
+4 December 2026. Docker container restricted to CPUs 0-15 (8 P cores, 2 hardware threads
 each), machine shared with other users. `scripts/check_results.py`: 492 rows, 0 unreliable,
 0 with a wrong answer (564 rows including the MPI rerun). All suites used 10 repeats. Tables below are medians from the CSV files;
-ratios above 1 mean the first-named variant is slower.
+ratios above 1 mean the first named variant is slower.
 
 ## H2: OpenMP strong scaling
 
 Suite h2 only, 10 repeats, median. Run inside a Docker container (ubuntu 24.04, g++,
-Open MPI) restricted with `--cpuset-cpus=0-15`, i.e. the 8 P-cores and their 8
+Open MPI) restricted with `--cpuset-cpus=0-15`, i.e. the 8 P cores and their 8
 hyperthreads. 16 threads therefore means 2 threads per core, not 16 cores.
 The machine was shared with other users (load about 1), so these are still
-measurements on a not fully idle machine; the runner's quiet-machine check passed for
+measurements on a not fully idle machine; the runner's quiet machine check passed for
 every row (0 unstable, 0 skipped, 0 wrong answers).
 
 Speedup over the serial baseline (baseline median / OpenMP median):
@@ -37,10 +37,10 @@ Speedup over the serial baseline (baseline median / OpenMP median):
 
 Observations (from the table only): BFS on the large graphs scales best (orkut 24x at
 8 threads); cc and sssp on roadNet-CA do not beat serial even at 16 threads (high
-diameter, many tiny supersteps); one-thread OpenMP is slower than serial for most
+diameter, many tiny supersteps); one thread OpenMP is slower than serial for most
 cases, as already seen on the laptop.
 
-## H1: mutex frontier time / lock-free frontier time (threads 1, 4, 8, 16)
+## H1: mutex frontier time / lock free frontier time (threads 1, 4, 8, 16)
 
 | dataset | alg | 1 | 4 | 8 | 16 |
 |---|---|---|---|---|---|
@@ -53,7 +53,7 @@ cases, as already seen on the laptop.
 | com-orkut | bfs | 0.98 | 2.13 | 4.06 | 4.98 |
 | com-orkut | sssp | 1.83 | 3.20 | 5.13 | 6.57 |
 
-## H3: vertex-mapped time / edge-balanced time, 16 threads (>1: edge-balanced faster)
+## H3: vertex mapped time / edge balanced time, 16 threads (>1: edge balanced faster)
 
 | dataset | bfs | sssp | cc | pagerank |
 |---|---|---|---|---|
@@ -62,7 +62,7 @@ cases, as already seen on the laptop.
 | soc-LiveJournal1 | 0.84 | 0.84 | 0.87 | 1.03 |
 | web-Google | 0.85 | 0.88 | 0.81 | 0.99 |
 
-Edge-balanced advance is mostly not faster than vertex-mapped here.
+Edge balanced advance is mostly not faster than vertex mapped here.
 
 ## H4: push time / pull time and push time / automatic time (>1: faster than push)
 
@@ -73,7 +73,7 @@ Edge-balanced advance is mostly not faster than vertex-mapped here.
 | soc-LiveJournal1 | 1.52 | 3.19 | 0.91 | 1.61 | 0.98 | 2.08 |
 | web-Google | 0.41 | 1.12 | 0.62 | 0.95 | 1.20 | 2.05 |
 
-## H5: bulk-synchronous time / asynchronous time, 16 threads (>1: async faster)
+## H5: bulk synchronous time / asynchronous time, 16 threads (>1: async faster)
 
 | dataset | sssp | cc | bfs |
 |---|---|---|---|

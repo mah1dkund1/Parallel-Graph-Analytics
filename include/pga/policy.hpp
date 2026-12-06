@@ -49,7 +49,7 @@ enum class Balance {
 
 enum class Direction { Push, Pull, Auto };
 
-// Bulk synchronous OpenMP: lock-free output frontier, barrier per superstep.
+// Bulk synchronous OpenMP: lock free output frontier, barrier per superstep.
 struct OmpBsp {
   int threads = 0;
   Balance balance = Balance::Edge;

@@ -24,7 +24,7 @@ Result bfs(const Graph& g, vertex_t source, const std::vector<dist_t>& depth);
 Result sssp(const Graph& g, vertex_t source, const std::vector<dist_t>& dist);
 
 // Labels must split the vertices exactly like the weakly connected components.
-// Any label values are accepted. Uses union-find internally, because checking
+// Any label values are accepted. Uses union find internally, because checking
 // only "both ends of an edge match" would accept one label for everything.
 Result connected_components(const Graph& g, const std::vector<vertex_t>& label);
 

@@ -1,4 +1,4 @@
-// Breadth-first search, written once for every backend.
+// Breadth first search, written once for every backend.
 #pragma once
 
 #include <algorithm>
@@ -14,7 +14,7 @@ namespace pga {
 // the same program is correct when supersteps have no barrier between them.
 struct BfsProgram {
   using message_t = dist_t;
-  // Level-synchronous order makes the first depth final, so pull can stop early.
+  // Level synchronous order makes the first depth final, so pull can stop early.
   static constexpr bool early_exit = true;
   dist_t* depth;
 

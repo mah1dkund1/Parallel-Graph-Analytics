@@ -11,7 +11,7 @@ namespace pga::baseline {
 std::vector<dist_t> bfs(const Graph& g, vertex_t source);   // queue based
 std::vector<dist_t> sssp(const Graph& g, vertex_t source);  // Dijkstra, binary heap
 
-// Weakly connected components (edge direction ignored), by union-find. The
+// Weakly connected components (edge direction ignored), by union find. The
 // label of a vertex is the smallest vertex id in its component.
 std::vector<vertex_t> connected_components(const Graph& g);
 

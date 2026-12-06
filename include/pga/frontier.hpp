@@ -20,7 +20,7 @@ class SparseFrontier {
   auto begin() const { return vertices_.begin(); }
   auto end() const { return vertices_.end(); }
 
-  // Not thread safe: parallel backends fill per-thread buffers and concatenate.
+  // Not thread safe: parallel backends fill per thread buffers and concatenate.
   void add(vertex_t v) { vertices_.push_back(v); }
   void clear() { vertices_.clear(); }
   std::vector<vertex_t>& vertices() { return vertices_; }

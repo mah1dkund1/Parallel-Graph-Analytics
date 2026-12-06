@@ -3,7 +3,7 @@
 Converted with `scripts/setup_data.sh` (vertices renumbered, seeded weights 1 to 255).
 Vertices and arcs below are what the program stores; an undirected edge is two arcs.
 
-| Graph | Type | Vertices | Arcs stored | Undirected edges | Largest out-degree | Cache size | Convert time and peak memory |
+| Graph | Type | Vertices | Arcs stored | Undirected edges | Largest out degree | Cache size | Convert time and peak memory |
 |---|---|---|---|---|---|---|---|
 | chesapeake | undirected | 39 | 340 | 170 | 33 | 3 KB | instant |
 | web-Google | directed | 875,713 | 5,105,039 | - | 456 | 96 MB | 1.7 s, 160 MB |
@@ -16,7 +16,7 @@ Notes:
 
 - Vertex counts for web-Google, roadNet-CA, com-Orkut and chesapeake match the
   proposal and the SNAP and SuiteSparse pages. LiveJournal has 962 fewer vertices and
-  about 518,000 fewer edges than SNAP states, because self-loops and duplicate edges
+  about 518,000 fewer edges than SNAP states, because self loops and duplicate edges
   are removed.
 - SNAP lists roadNet-CA once per direction and com-Orkut once per edge; both are
   loaded as undirected.

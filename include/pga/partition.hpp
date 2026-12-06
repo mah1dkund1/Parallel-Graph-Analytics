@@ -10,9 +10,9 @@ namespace pga {
 
 enum class PartitionKind {
   Block,           // contiguous ranges with equal vertex counts
-  Hash,            // pseudo-random assignment
+  Hash,            // pseudorandom assignment
   DegreeBalanced,  // contiguous ranges with equal edge counts
-  Metis,           // multilevel k-way graph partitioning (minimises the edge cut)
+  Metis,           // multilevel k way graph partitioning (minimises the edge cut)
 };
 
 const char* to_string(PartitionKind kind);
@@ -31,7 +31,7 @@ struct Partition {
 bool metis_available();
 
 // Offsets of the CSR and, for directed graphs, of the CSC (else nullptr). The
-// degree-balanced scheme balances the edges a rank stores: out plus in.
+// degree balanced scheme balances the edges a rank stores: out plus in.
 Partition make_partition(PartitionKind kind, int parts, const std::vector<edge_t>& out_offsets,
                          const std::vector<edge_t>* in_offsets = nullptr);
 // The Metis scheme needs the edges, so it is only available in this form. It is

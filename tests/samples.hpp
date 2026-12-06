@@ -1,4 +1,4 @@
-// Graphs used by the shared-memory and the MPI tests.
+// Graphs used by the shared memory and the MPI tests.
 #pragma once
 
 #include <utility>

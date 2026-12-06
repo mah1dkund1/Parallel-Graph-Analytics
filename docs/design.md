@@ -35,7 +35,7 @@ PageRank updates every vertex in every iteration, so it uses `compute`,
   buffer sizes gives each thread its offset, and all threads copy at once.
 - An atomic bitmap keeps each vertex in the output frontier once.
 - Edge balancing takes a prefix sum of frontier degrees and cuts the edges into
-  equal ranges, so threads can share one high-degree vertex.
+  equal ranges, so threads can share one high degree vertex.
 - Pull gives each thread whole 64-bit words of the output bitmap.
 - Automatic direction switching follows Beamer et al. for BFS, which can stop at
   the first active neighbour. Other programs read every incoming edge, so they
@@ -44,7 +44,7 @@ PageRank updates every vertex in every iteration, so it uses `compute`,
 
 ## Asynchronous backend
 
-Threads take chunks from a first-in first-out worklist. A flag per vertex keeps
+Threads take chunks from a first in first out worklist. A flag per vertex keeps
 it queued at most once; the flag is cleared before the vertex is read, so no
 update is lost. A counter of queued and running vertices detects termination.
 The worklist is protected by a mutex taken once per chunk. PageRank reuses the
@@ -52,7 +52,7 @@ OpenMP operators.
 
 ## SIMD backend
 
-AVX2 gather sums the neighbour values in PageRank, `omp simd` covers per-vertex
+AVX2 gather sums the neighbour values in PageRank, `omp simd` covers per vertex
 loops and the filter predicate, and AVX2 skips empty words when a bitmap becomes
 a list. Sparse push and pull run the same code as `omp_bsp`.
 
@@ -65,12 +65,12 @@ a list. Sparse push and pull run the same code as `omp_bsp`.
 - Updates for remote vertices are merged per destination with `combine`, then
   exchanged with `MPI_Alltoallv`.
 - `MPI_Allreduce` of the frontier sizes ends the loop.
-- PageRank exchanges the values of remote in-neighbours before each gather.
+- PageRank exchanges the values of remote in neighbours before each gather.
 - Only push traversal is distributed.
 
 ## Deviations from the proposal
 
-- The paper-style baseline uses OpenMP threads instead of `std::for_each` with a
+- The paper style baseline uses OpenMP threads instead of `std::for_each` with a
   parallel execution policy, so that thread counts can be set.
 - `omp_simd` and `omp_async` share OpenMP operators where their own technique
   does not apply.
@@ -87,3 +87,16 @@ a list. Sparse push and pull run the same code as `omp_bsp`.
   different labels.
 - PageRank: the rank of vertices without outgoing edges is spread over all
   vertices.
+
+## Dependence analysis
+
+| Loop | Dependence | How it is handled |
+| --- | --- | --- |
+| Over the frontier (push) | Two sources may update one target | Atomic minimum; the order does not matter |
+| Adding to the next frontier | Shared list | One list per thread, joined with a prefix sum |
+| Duplicate check | Shared bitmap word | Atomic bit: only the first thread adds the vertex |
+| Over vertices (pull) | None on the target | Each vertex is written by one thread |
+| PageRank sum over neighbours | Reads old ranks, writes new ones | Two arrays, so every vertex is independent |
+| Sums over all vertices | Shared total | OpenMP reduction |
+| Between supersteps | The next frontier needs the last one | Barrier (removed in the asynchronous backend) |
+| Between MPI ranks | Remote vertices | Messages exchanged after every superstep |

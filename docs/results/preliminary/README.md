@@ -4,14 +4,14 @@
 to look. Do not quote them in the report.
 
 - Graph: web-Google only (875,713 vertices, 5.1 million arcs).
-- 1 warm-up and 2 measured runs per configuration (the final plan is 10).
+- 1 warm up and 2 measured runs per configuration (the final plan is 10).
 - Laptop with 4 physical cores and a busy desktop; WSL2.
 - Files: `trial-web-google/h6.csv`, `h7.csv` and `machine.txt` (hardware and settings).
 - Every run matched the serial answer (`valid` is 1 in all rows).
 
 ## How noisy is the machine?
 
-The same SIMD-versus-scalar PageRank trial was run twice, minutes apart:
+The same SIMD versus scalar PageRank trial was run twice, minutes apart:
 
 | Run | OpenMP, 1 thread | SIMD, 1 thread |
 |---|---|---|

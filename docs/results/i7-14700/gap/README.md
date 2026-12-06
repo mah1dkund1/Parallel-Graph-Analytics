@@ -3,11 +3,11 @@
 GAP commit 941462c, built unmodified with `make` (g++ -O3 -fopenmp), run by
 `scripts/gap_compare.sh` on the same machine as h2 (i7-14700, CPUs 0-15, threads pinned one
 per core with OMP_PROC_BIND=close OMP_PLACES=cores, 8 and 16 threads). Raw output of every
-run is in this folder. "ours" = `omp` backend, edge-balanced, auto direction, median from
+run is in this folder. "ours" = `omp` backend, edge balanced, auto direction, median from
 `../h2.csv` (10 repeats). "GAP" = its "Average Time" (BFS 16 trials from random sources;
 PageRank 5 trials of 20 iterations, tolerance 0; CC 5 trials). Times are in ms.
-Different from our setup, so this is a reference point, not a like-for-like comparison:
-- GAP BFS picks random sources, ours uses the highest-degree vertex.
+Different from our setup, so this is a reference point, not a like for like comparison:
+- GAP BFS picks random sources, ours uses the highest degree vertex.
 - GAP connected components is Afforest (sampling); ours is label propagation.
 - GAP PageRank is a pull implementation; ours is the framework's vertex program.
 - Graph build time is not included in either number.
@@ -34,7 +34,7 @@ SSSP was not compared (GAP needs a weighted input in its own format).
 
 Ours is slower than GAP in every row: 1.46x to 3.3x for BFS and PageRank, 3.3x to 9.0x for
 connected components on the social graphs, and 43x to 46x for connected components on
-roadNet-CA. The connected-components gap is mostly an algorithm difference (label
-propagation needs many supersteps on a high-diameter graph, Afforest does not), so it is
+roadNet-CA. The connected components gap is mostly an algorithm difference (label
+propagation needs many supersteps on a high diameter graph, Afforest does not), so it is
 not a measure of the abstraction's cost. Not verified: how much of the BFS and PageRank gap
 comes from the abstraction and how much from tuning.

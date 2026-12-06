@@ -49,7 +49,7 @@ Result sssp(const Graph& g, vertex_t source, const std::vector<dist_t>& dist) {
 Result connected_components(const Graph& g, const std::vector<vertex_t>& label) {
   if (label.size() != g.num_vertices()) return "result has the wrong size";
   const std::vector<vertex_t> reference = baseline::connected_components(g);
-  // The partitions match if there is a one-to-one map between the two labellings.
+  // The partitions match if there is a one to one map between the two labellings.
   constexpr vertex_t unset = std::numeric_limits<vertex_t>::max();
   std::vector<vertex_t> of_root(g.num_vertices(), unset);
   std::vector<std::pair<vertex_t, vertex_t>> used;

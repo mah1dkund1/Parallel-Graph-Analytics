@@ -2,7 +2,7 @@
 // backends provide these same functions for their own policy type.
 //
 //   make_frontier, make_full_frontier   initial active set
-//   compute, reduce_sum                 per-vertex work
+//   compute, reduce_sum                 per vertex work
 //   filter, advance_push, advance_pull  frontier operators
 //   neighbor_sum                        dense gather over incoming edges
 //   sync_values, collect                make remote values visible (MPI only)

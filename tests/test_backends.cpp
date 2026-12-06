@@ -1,4 +1,4 @@
-// Every algorithm on every shared-memory backend, thread count and option must
+// Every algorithm on every shared memory backend, thread count and option must
 // give the serial answer.
 #include <gtest/gtest.h>
 
