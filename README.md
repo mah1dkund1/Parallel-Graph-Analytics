@@ -27,6 +27,9 @@ The measurements are in [docs/results](docs/results/README.md) and the verdict o
 hypothesis in [docs/hypotheses.md](docs/hypotheses.md). The report and slides are in
 [report-and-slides](report-and-slides).
 
+Our research paper is available online at <https://zenodo.org/records/24908126> (DOI
+[10.5281/zenodo.24908126](https://doi.org/10.5281/zenodo.24908126)).
+
 ## Build
 
 Needs Linux or WSL2, GCC 13 or newer, CMake 3.22 or newer and Git. Tested with Ubuntu 24.04,
@@ -158,7 +161,7 @@ examples/               a small test graph
 scripts/                dataset download, experiments and checks
 tests/                  unit and MPI tests
 docs/                   design notes, results, proposal and sources of the report
-report-and-slides/      final report and slides
+report-and-slides/      final report, slides and research paper
 ```
 
 Read [docs/design.md](docs/design.md) before changing a backend or an algorithm.
