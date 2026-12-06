@@ -9,7 +9,9 @@ that records the hardware, compiler, MPI version, git commit and settings.
 | [verification.md](verification.md) | Tests, CI, and the correctness checks run so far | Current |
 | [datasets.md](datasets.md) | The graphs used and how they were converted | Current |
 | [preliminary/](preliminary/README.md) | Small trial runs on one graph | **Trial only, not findings** |
-| `h1.csv` to `h7.csv`, `weak.csv` | Final experiments | **Not run yet** |
+| [i7-14700/](i7-14700/README.md) | Final experiments H1 to H7 and weak scaling, 8 cores | Final |
+| [cluster/](cluster/README.md) | MPI on three computers | Final, 5 runs each |
+| laptop/ | First full run on a noisy laptop | **Trial only** |
 
 ## Layout for final results
 
@@ -28,5 +30,4 @@ imbalance (busiest thread or rank over the average), advance time, communication
 and share, bytes sent, edge cut, partition imbalance, and `valid` (1 when every run
 matched the serial answer).
 
-Hypotheses that need hardware this project's laptop does not have (H2 on 8 physical
-cores, multi-node MPI) go into a separate folder named after the lab machine.
+Results of different machines are kept in different folders.

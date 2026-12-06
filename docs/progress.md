@@ -1,29 +1,20 @@
 # Progress log
 
-Last updated: 2 December 2026. The planned eight weeks started on 24 November 2026.
+Last updated: 7 December 2026.
 
 ## Status against the proposal
 
 | Item | State |
 |---|---|
-| Graph storage (CSR and CSC), readers for SNAP and Matrix Market, binary cache | Done |
-| Frontiers (sparse and dense), operators, vertex-program abstraction | Done |
+| Graph storage, readers, frontiers, operators, vertex programs | Done |
 | BFS, shortest paths, PageRank, connected components, written once | Done |
-| Backends: serial, OpenMP, asynchronous, SIMD, MPI, paper-style mutex baseline | Done |
-| Lock-free frontier, edge-balanced advance, push/pull and direction switching | Done |
-| MPI with block, hash and degree-balanced partitioning | Done (one machine only) |
-| Serial baselines and validators | Done |
-| Datasets: five real graphs converted | Done |
-| Experiment runner with one suite per hypothesis | Done, tested on a small run |
-| **Performance experiments H1 to H7, weak scaling** | **Not run** |
-| **METIS partitioning (supervisor request)** | **Not started** |
-| ThreadSanitizer run, GAP Benchmark Suite comparison, `perf` profiling | Not started |
-| Plot scripts | Not started |
-| Final report, slides, demo | Not started |
-| Runs on 8 physical cores and on several machines | Needs lab access |
-
-There are **no final measurements yet**. The only timings are small trial runs in
-[results/preliminary](results/preliminary/README.md).
+| Backends: serial, OpenMP, asynchronous, SIMD, MPI, mutex baseline from the paper | Done |
+| Block, hash, degree and METIS partitioning | Done |
+| Baselines, validators, 89 tests | Done |
+| Experiments H1 to H7 and weak scaling on 8 cores | Done |
+| MPI on three computers | Done |
+| ThreadSanitizer, GAP comparison, perf profiles | Done |
+| Report and slides, with plots | Done |
 
 ## Timeline of work
 
@@ -34,22 +25,6 @@ There are **no final measurements yet**. The only timings are small trial runs i
 | 1 Dec | Split the work into regular commits and pushed to GitHub. CI passed on the first run. |
 | 2 Dec | Downloaded and converted the datasets. Reduced loader memory (Orkut peaks at 3.3 GB). Added the experiment runner and data script. |
 
-## Next steps, in order
-
-1. Run the first full measurements on the laptop and keep the CSV files.
-2. Investigate what they show. Candidates from the trial runs: the SIMD kernel is not
-   faster than the scalar one, one-thread OpenMP is slower than the serial baseline,
-   connected components and MPI are slower than serial.
-3. Add METIS as a fourth partitioning scheme (needs `libmetis-dev`).
-4. Final experiments, with lab machines for H2 and multi-node MPI.
-5. Plot scripts, ThreadSanitizer, GAP comparison.
-6. Final report, slides and demo using only recorded results.
-
-## Open questions
-
-- Whether the lab machines allow `mpirun` across nodes and how many cores they have.
-- Which course rules apply to AI assistance; the report must disclose it as required.
-
 ## First full laptop measurement (4 cores, 8 threads)
 
 - 404 rows over suites h1-h7 and weak, all with a correct answer.
@@ -58,18 +33,18 @@ There are **no final measurements yet**. The only timings are small trial runs i
   them. H2 at 8 threads needs a lab machine with 8 physical cores.
 - One run failed: com-orkut SSSP with 4 MPI ranks timed out after 1800 s (`failures.log`).
 - Some large MPI configurations were skipped because the machine was busy (`busy.log`).
-- Rejected first-pass rows are kept in `rejected.csv`.
+- Rejected first pass rows are kept in `rejected.csv`.
 
 ## H2 on 8 performance cores (4 December, i7-14700 lab PC)
 
 - Built in Docker (no compiler on this PC), 86 tests pass, all five datasets converted.
-- Suite h2 run with 1, 2, 4, 8, 16 threads pinned to the 8 P-cores: 96 rows, all correct,
+- Suite h2 run with 1, 2, 4, 8, 16 threads pinned to the 8 P cores: 96 rows, all correct,
   none unstable. Results and table in [results/i7-14700](results/i7-14700/README.md).
 - Remaining suites (h1, h3-h7, weak) can be rerun on this machine the same way.
 
 ## Checkpoint, 4 December (i7-14700 PC)
 
-- h1 to h6 finished on 8 P-cores (10 repeats): 362 rows incl. partial h7, 0 unreliable, 0 wrong.
+- h1 to h6 finished on 8 P cores (10 repeats): 362 rows incl. partial h7, 0 unreliable, 0 wrong.
 - h7 (MPI) partial, weak not run. On the small graphs more ranks is slower on one machine
   (roadNet-CA 1 rank 6 s, 8 ranks 220 s per configuration), so MPI cost is the main finding so far.
   Estimated remaining: 8-12 h at 10 repeats, 3-5 h at 3 repeats (extrapolated, not measured).
@@ -92,7 +67,7 @@ There are **no final measurements yet**. The only timings are small trial runs i
   pinned, 2056 ms unpinned, 1 rank 2319 ms). Fixed in run_experiments.py (no OpenMP pinning
   for MPI jobs). Old h7/weak moved to results/i7-14700/invalid-mpi-pinning-bug. The earlier
   note "MPI never beats one rank" is withdrawn. h7 and weak are being rerun.
-- h1-h6 are single-process and were not affected.
+- h1-h6 are single process and were not affected.
 
 ## METIS added (5 December)
 
@@ -114,7 +89,7 @@ There are **no final measurements yet**. The only timings are small trial runs i
 
 ## perf profiles and what is still open (5 December)
 
-- perf profiles for H6, H3 and MPI are in results/i7-14700/perf (trial, whole-process counters).
+- perf profiles for H6, H3 and MPI are in results/i7-14700/perf (trial, whole process counters).
 - **GAP Benchmark Suite comparison: not done.** Cloning and building it was blocked in this
   session; it still has to be done, on the machine the other results come from or on any quiet
   machine with its own result folder (a speedup against GAP is only comparable with the OpenMP
@@ -132,6 +107,14 @@ There are **no final measurements yet**. The only timings are small trial runs i
 - `make help` lists targets for build, test, data, every suite, perf profiles (rerun and tested
   through Docker: results match the committed ones within noise), GAP and the Docker variants.
 - Left to do, none of it needs the i7-14700 PC: ThreadSanitizer (Clang + Archer), dependence
-  analysis table, plot scripts, verdict per hypothesis against the slide targets, multi-node
+  analysis table, plot scripts, verdict per hypothesis against the slide targets, multi node
   MPI (lab or the three laptops), report, slides, demo.
 
+## MPI on three computers and ThreadSanitizer (7 December)
+
+- 140 cluster rows, all correct. More computers are slower because of the 100 Mbps network.
+  Table and explanation in results/cluster/README.md.
+- The Linux clock was wrong by 8 percent on two of the computers (WSL2 time synchronisation).
+  Found before measuring; all timers now use the raw hardware clock (decision 27).
+- ThreadSanitizer (Clang and Archer): 81 tests, no data race reported.
+- Report and slides finished, in report-and-slides.

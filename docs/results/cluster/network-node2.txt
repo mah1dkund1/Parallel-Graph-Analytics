@@ -1,0 +1,16 @@
+# node0 to node2
+[ ID] Interval           Transfer     Bitrate         Retr
+[  5]   0.00-15.00  sec   187 MBytes   105 Mbits/sec    0             sender
+[  5]   0.00-18.08  sec   187 MBytes  86.8 Mbits/sec                  receiver
+
+iperf Done.
+# node2 to node0
+[ ID] Interval           Transfer     Bitrate         Retr
+[  5]   0.00-17.73  sec   186 MBytes  88.0 Mbits/sec    0             sender
+[  5]   0.00-15.00  sec   183 MBytes   102 Mbits/sec                  receiver
+
+iperf Done.
+# ping
+--- node2 ping statistics ---
+50 packets transmitted, 50 received, 0% packet loss, time 10735ms
+rtt min/avg/max/mdev = 0.623/1.645/2.368/0.571 ms

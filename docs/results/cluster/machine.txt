@@ -1,0 +1,12 @@
+date: 2026-12-07, 01:58 to 02:39
+node0: AMD Ryzen 5 3600, 6 cores, 12 threads, 32 GB (26 GB for WSL), desktop, rank 0
+node1: Intel Core i7 1065G7, 4 cores, 8 threads, 8 GB (5 GB for WSL), Acer laptop, rank 1
+node2: Intel Core i5 10210U, 4 cores, 8 threads, 8 GB (5 GB for WSL), Dell laptop, rank 2
+network: wired to one router, 100 Mbps links
+os: Ubuntu 24.04 in WSL2 (mirrored networking) on Windows 11
+compiler: g++ 13.3.0
+mpi: Open MPI 4.1.6
+git commit: f83f5d1
+pinning: off (mpirun --bind-to none)
+repeat: 5, warmup: 1
+quiet machine check: off; other programs were closed by hand

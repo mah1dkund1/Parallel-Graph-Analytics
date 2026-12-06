@@ -1,0 +1,93 @@
+Devices used for the multi node MPI experiments
+================================================
+
+Recorded 6 December 2026 from the commands run on each device (systeminfo,
+Get-CimInstance Win32_Processor, ipconfig, Get-NetAdapter, and inside WSL: ip, nproc,
+free). Values not read yet are marked "not yet read". Use only these values in the
+report.
+
+Network
+-------
+Router: Tenda, network name TENDA-e74fc0
+Subnet: 192.168.2.0/24
+Connection: all three devices wired to the router with Ethernet cables
+Measured link speed: 100 Mbps on all three wired links (the router ports or the
+cables limit the link to Fast Ethernet), about 12.5 MB per second at most
+Measured bandwidth and latency between nodes (iperf3, ping): about 93 Mbps,
+1.1 ms to node1 and 1.6 ms to node2 (7 December 2026)
+
+Software on every node (same on all three)
+---------------------------------------------------
+Windows 11 with WSL2 (WSL version 3.0.5), mirrored networking mode
+Ubuntu 24.04 LTS inside WSL, Linux user sentinel
+GCC 13.3.0, Open MPI 4.1.6, METIS from Ubuntu packages
+
+
+node0: desktop PC (launches mpirun, holds rank 0, the only device that commits)
+-------------------------------------------------------------------------------
+Type: desktop PC
+Windows host name: AhmarzBeastPC
+CPU: AMD Ryzen 5 3600 6 Core Processor (Zen 2, AVX2, no AVX512)
+Cores: 6 physical, 12 logical
+RAM: 32,691 MB
+OS: Microsoft Windows 11 Pro, version 10.0.26300, build 26300
+BIOS: American Megatrends International, LLC. F66, 22/03/2024 (SVM Mode enabled for WSL)
+IPv4 address on the router: 192.168.2.5
+Network adapter: Ethernet, status Up, link speed 100 Mbps
+Other adapters (not used for MPI): vEthernet (FSE HostVnic) and
+vEthernet (WSL (Hyper-V firewall)), both virtual, reported 10 Gbps; 172.29.0.1 is a
+virtual WSL address
+WSL settings (.wslconfig): memory 26GB, processors 12, swap 8GB, mirrored networking
+Checked inside WSL: eth0 has 192.168.2.5/24 (mirrored mode works), 12 CPUs,
+25 GB memory visible, systemd on
+
+
+node1: Acer Aspire 3 laptop (MPI worker only)
+---------------------------------------------
+Type: laptop
+Model: Acer Aspire 3
+Windows host name: DESKTOP-CJB7S5A
+CPU: Intel Core i7 1065G7 at 1.30 GHz (10th generation, Ice Lake U, AVX2 and AVX512)
+Cores: 4 physical, 8 logical
+RAM: 7,970 MB
+OS: Microsoft Windows 11 Home, version 10.0.26200, build 26200
+BIOS: Insyde Corp. V1.20, 09/09/2026
+WSL: version 3.0.5.0, kernel 6.18.58.1-1
+IPv4 address on the router: 192.168.2.9 (wired; it was 192.168.2.4 on WiFi before)
+Network adapter: Ethernet, status Up, link speed 100 Mbps
+WiFi adapter: Disconnected (turned off so all traffic uses the cable), last reported 150 Mbps
+Other adapters (not used): Ethernet 2, 1 Gbps, which is the
+VirtualBox host only adapter with address 192.168.56.1; vEthernet (WSL (Hyper-V
+firewall)), virtual, reported 10 Gbps; 172.23.32.1 is a virtual WSL address
+WSL settings (.wslconfig): memory 5GB, processors 8, swap 4GB, mirrored networking
+Firewall: rules for ports 2222, 50000 to 50199, 5201 and ping added; network Private
+
+
+node2: Dell laptop (MPI worker only)
+------------------------------------
+Type: laptop
+Windows host name: DESKTOP-MCIR888
+CPU: Intel Core i5 10210U at 1.60 GHz (10th generation, Comet Lake U, AVX2)
+Cores: 4 physical, 8 logical
+RAM: 7,824 MB
+OS: Microsoft Windows 11 Pro, version 10.0.26200, build 26200
+BIOS: Dell Inc. 1.19.1, 2/22/2023 (Intel Virtualization Technology enabled)
+IPv4 address on the router: 192.168.2.11
+Network adapter: Ethernet, status Up, link speed 100 Mbps
+WiFi adapter: Disconnected (turned off so all traffic uses the cable)
+Other adapters (not used): vEthernet (WSL (Hyper-V firewall)), virtual, reported
+10 Gbps; 172.24.176.1 is a virtual WSL address
+WSL settings (.wslconfig): memory 5GB, processors 8, swap 4GB, mirrored networking
+
+
+Notes for the report
+--------------------
+1. The nodes are not identical: one 6 core desktop and two 4 core low power laptop
+   chips with different clocks and instruction sets. In bulk synchronous MPI the
+   slowest rank sets the pace of every superstep.
+2. The laptops get only 5 GB of memory inside WSL, so rank 0 (which loads the whole
+   graph) always runs on node0.
+3. The network is 100 Mbps Ethernet through a home router, far slower than the shared
+   memory transport used by the earlier one machine MPI runs. Communication time is
+   expected to dominate; this is measured, not assumed, once iperf3 has been run.
+4. Each node builds its own binary from the same commit, because the CPUs differ.
