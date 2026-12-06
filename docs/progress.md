@@ -48,8 +48,6 @@ Last updated: 7 December 2026.
 - h7 (MPI) partial, weak not run. On the small graphs more ranks is slower on one machine
   (roadNet-CA 1 rank 6 s, 8 ranks 220 s per configuration), so MPI cost is the main finding so far.
   Estimated remaining: 8-12 h at 10 repeats, 3-5 h at 3 repeats (extrapolated, not measured).
-- To continue on another 8-core device: see the continuation prompt in the chat history of this
-  checkpoint; short version: build, convert data, run `run_experiments.py --suite h7` then `weak`.
 
 ## All suites finished on the i7-14700 PC (5 December)
 
