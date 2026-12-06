@@ -140,6 +140,8 @@ label(72, 378, 690, 72, [("Write a graph program once, then run it on one core, 
 link(72, 474, 242, 474, G, 3)
 label(72, 496, 800, 32, [("Syed Ahmar Ali  |  Abdul Mahid  |  Ahmed Ijaz", 24, INK, True)])
 label(72, 534, 800, 28, [("Group Sentinel, Section D, Paper 10", 20, MUTE, False)])
+paper = label(72, 570, 800, 26, [("Our research paper: ", 18, MUTE, False), ("zenodo.org/records/24908126", 18, G, False)])
+paper.text_frame.paragraphs[0].runs[1].hyperlink.address = "https://zenodo.org/records/24908126"
 at = [(165, 165), (60, 70), (270, 60), (295, 200), (190, 290), (50, 230)]
 at = [(865 + a, 190 + b) for a, b in at]
 for i, j in ((0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (1, 5), (2, 3), (4, 5)):
