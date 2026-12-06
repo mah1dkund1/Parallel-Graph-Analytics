@@ -1,4 +1,6 @@
-"""Builds report-and-slides/final_report.pdf from final_report.html. The slides are in build_pptx.py.
+"""Builds the report and the research paper in report-and-slides from the HTML files here.
+
+The slides are in build_pptx.py.
 
 Charts and tables marked {{name}} in the HTML are made from the CSV files in docs/results.
 Needs Python 3 and Google Chrome (or set CHROME to another Chromium browser).
@@ -66,7 +68,7 @@ def line_chart(series, w, h, size, ink, grid):
     return "".join(o) + "</svg>"
 
 
-def bar_chart(groups, series, w, h, size, ink, grid, top_value=3):
+def bar_chart(groups, series, w, h, size, ink, grid, top_value=3, step=1, digits=2):
     """series: (label, fill, values); one bar per series in every group."""
     left, top, bottom = size * 2.6, size * 2.6, size * 1.8
 
@@ -74,7 +76,7 @@ def bar_chart(groups, series, w, h, size, ink, grid, top_value=3):
         return h - bottom - v * (h - top - bottom) / top_value
 
     o = [f'<svg viewBox="0 0 {w} {h}" width="{w}" height="{h}" fill="{ink}">']
-    for v in range(top_value + 1):
+    for v in range(0, top_value + 1, step):
         o.append(f'<path d="M{left} {py(v):.1f}H{w}" stroke="{grid}"/>')
         o.append(text(left - size * .5, py(v) + size * .35, f"{v}x", size, "end"))
     gw = (w - left) / len(groups)
@@ -85,7 +87,7 @@ def bar_chart(groups, series, w, h, size, ink, grid, top_value=3):
             x, y = left + gw * (g + .11) + s * bw, py(vals[g])
             o.append(f'<rect x="{x + 1:.1f}" y="{y:.1f}" width="{bw - 2:.1f}" '
                      f'height="{py(0) - y:.1f}" fill="{fill}"/>')
-            o.append(text(x + bw / 2, y - 3, f"{vals[g]:.2f}", size * .86))
+            o.append(text(x + bw / 2, y - 3, f"{vals[g]:.{digits}f}", size * .86))
     x = left
     for label, fill, _ in series:
         o.append(f'<rect x="{x}" y="2" width="{size}" height="{size}" fill="{fill}"/>')
@@ -117,6 +119,54 @@ def speedup_table():
     return out
 
 
+def cells(values):
+    return "".join(f"<td class=n>{v:.2f}</td>" for v in values) + "</tr>"
+
+
+def lock_table():
+    out = ""
+    for d, name in GRAPHS:
+        out += f"<tr><td>{name}</td>" + cells(
+            ms("h1", dataset=d, algorithm=a, backend="mutex", threads=t)
+            / ms("h1", dataset=d, algorithm=a, backend="omp", threads=t)
+            for a in ("bfs", "sssp") for t in (1, 8, 16))
+    return out
+
+
+def optimisation_table():
+    out = ""
+    for d, name in GRAPHS:
+        bfs = dict(dataset=d, algorithm="bfs")
+        values = [ms("h4", direction="push", **bfs) / ms("h4", direction="auto", **bfs)]
+        for a in ("sssp", "cc"):
+            q = dict(dataset=d, algorithm=a)
+            values.append(ms("h5", backend="omp", **q) / ms("h5", backend="async", **q))
+        values.append(ms("h6", dataset=d, backend="omp") / ms("h6", dataset=d, backend="simd"))
+        out += f"<tr><td>{name}</td>" + cells(values)
+    return out
+
+
+def metis_gain(suite):
+    q = dict(algorithm="pagerank", ranks=3)
+    return [ms(suite, dataset=d, partition="block", **q) / ms(suite, dataset=d, partition="metis", **q)
+            for d, _ in GRAPHS[:3]]
+
+
+def architecture():
+    """The algorithm on top, joined to one box per backend."""
+    o = ['<svg viewBox="0 0 340 92" width="340" height="92">']
+    for k in range(5):
+        o.append(f'<path d="M170 30V45H{34 + 68 * k}V58" fill="none" stroke="#888"/>')
+    o.append(f'<rect x="75" y="4" width="190" height="27" rx="4" fill="{BLUE}"/>'
+             '<text x="170" y="22" font-size="12" text-anchor="middle" fill="white">Algorithm, written once</text>')
+    for k, (name, note) in enumerate((("Serial", "1 core"), ("OpenMP", "many cores"), ("Async", "no barriers"),
+                                      ("SIMD", "vectors"), ("MPI", "computers"))):
+        o.append(f'<rect x="{3 + 68 * k}" y="57" width="62" height="32" rx="4" fill="#eaf2fc" stroke="{BLUE}"/>'
+                 f'<text x="{34 + 68 * k}" y="70" font-size="11" font-weight="bold" text-anchor="middle">{name}</text>'
+                 f'<text x="{34 + 68 * k}" y="83" font-size="10" text-anchor="middle">{note}</text>')
+    return "".join(o) + "</svg>"
+
+
 BLUE, ORANGE, GREEN, PURPLE = "#2a78d6", "#eb6834", "#1baf7a", "#4a3aa7"
 def cluster_ms(dataset, algorithm, computers):
     return ms("cluster", dataset=dataset, algorithm=algorithm, ranks=computers,
@@ -144,6 +194,17 @@ PARTS = {
                        640, 215, 12, "black", "#e2e2e2"),
     "r_speed": speedup_table(),
     "r_cluster": cluster_table(),
+    "p_arch": architecture(),
+    "p_lock": line_chart([("Lock free", BLUE, "", "o", FREE), ("One lock", ORANGE, "6 4", "s", LOCK)],
+                         340, 165, 11, "black", "#e2e2e2"),
+    "p_mpi": bar_chart(NAMES, [("Block", BLUE, mpi("block")), ("Random", ORANGE, mpi("hash")),
+                               ("Equal edges", GREEN, mpi("degree")), ("METIS", PURPLE, mpi("metis"))],
+                       340, 150, 10.5, "black", "#e2e2e2", digits=1),
+    "p_metis": bar_chart(NAMES[:3], [("On the desktop", BLUE, metis_gain("onenode")),
+                                     ("Over the network", ORANGE, metis_gain("cluster"))],
+                         340, 135, 10.5, "black", "#e2e2e2", top_value=12, step=3, digits=1),
+    "p_h1": lock_table(),
+    "p_opt": optimisation_table(),
 }
 
 
@@ -161,3 +222,4 @@ def build(name):
 
 if __name__ == "__main__":
     build("final_report")
+    build("research_paper")
