@@ -80,7 +80,7 @@ Runs needing more CPUs than the machine has are skipped, not oversubscribed.
 
 ## Process
 
-**19. METIS is in scope** because the supervisor asked for it (see CLAUDE.md).
+**19. METIS is in scope** because the supervisor asked for it, although the proposal lists it as a stretch goal.
 
 **20. No results are reported unless they come from the scripts and are stored in
 `docs/results/`.** Trial runs are labelled as trials.

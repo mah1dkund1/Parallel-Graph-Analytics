@@ -100,7 +100,7 @@ docs/                   design notes, proposal and slides
 Read [docs/design.md](docs/design.md) before changing a backend or an algorithm.
 [docs/progress.md](docs/progress.md) records what is done and what comes next,
 [docs/decisions.md](docs/decisions.md) why, and [docs/results/](docs/results/README.md)
-holds the measurements. [CLAUDE.md](CLAUDE.md) is the context file for AI assistants.
+holds the measurements.
 
 ## Team
 

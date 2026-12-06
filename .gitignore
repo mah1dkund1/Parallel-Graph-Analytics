@@ -18,3 +18,7 @@ data/
 .vscode/
 .claude/
 __pycache__/
+
+# Local assistant context and personal task list (never committed)
+CLAUDE.md
+to-do.md
