@@ -9,6 +9,8 @@
 //   enact                               loop and convergence condition
 #pragma once
 
+#include <time.h>
+
 #include <chrono>
 #include <utility>
 #include <vector>
@@ -20,20 +22,32 @@
 
 namespace pga {
 
+// Seconds since an arbitrary start. On Linux this is the raw hardware clock: the normal
+// one is sped up or slowed down by time synchronisation, under WSL2 by up to 8 percent.
+inline double wall_seconds() {
+#ifdef CLOCK_MONOTONIC_RAW
+  timespec now{};
+  clock_gettime(CLOCK_MONOTONIC_RAW, &now);
+  return static_cast<double>(now.tv_sec) + static_cast<double>(now.tv_nsec) * 1e-9;
+#else
+  return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch())
+      .count();
+#endif
+}
+
 // Adds the life time of the object to a counter, if there is one.
 class ScopedTimer {
  public:
-  explicit ScopedTimer(double* total) : total_(total), start_(clock::now()) {}
+  explicit ScopedTimer(double* total) : total_(total), start_(wall_seconds()) {}
   ~ScopedTimer() {
-    if (total_) *total_ += std::chrono::duration<double>(clock::now() - start_).count();
+    if (total_) *total_ += wall_seconds() - start_;
   }
   ScopedTimer(const ScopedTimer&) = delete;
   ScopedTimer& operator=(const ScopedTimer&) = delete;
 
  private:
-  using clock = std::chrono::steady_clock;
   double* total_;
-  clock::time_point start_;
+  double start_;
 };
 
 // The initial frontier holding one source vertex.

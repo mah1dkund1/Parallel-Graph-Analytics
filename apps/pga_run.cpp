@@ -2,7 +2,6 @@
 // backend several times, checks every answer against the serial reference.
 #include <omp.h>
 
-#include <chrono>
 #include <exception>
 
 #include "common.hpp"
@@ -79,10 +78,9 @@ int main(int argc, char** argv) {
     app::Report result;
     for (int i = -o.warmup; i < o.repeat; ++i) {
       app::Run run;
-      const auto start = std::chrono::steady_clock::now();
+      const double start = pga::wall_seconds();
       const app::Answer answer = run_once(o, g, source, run.stats);
-      run.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
-                   .count();
+      run.ms = (pga::wall_seconds() - start) * 1000.0;
       result.valid = result.valid && app::matches(answer, reference.answer);
       if (i >= 0) result.runs.push_back(run);
     }

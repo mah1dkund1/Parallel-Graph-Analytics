@@ -112,3 +112,8 @@ cores of the smaller machines, so adding a computer adds the same number of thre
 difference is the cost of the network. The computers run WSL2 with mirrored networking,
 where `mpirun` hangs because hwloc probes X displays; `HWLOC_COMPONENTS=-gl` turns that
 probe off and is set for the tests and the cluster runs.
+
+**27. Times come from the raw hardware clock.** Before the cluster runs, the normal Linux
+clock was found to run 8 percent slow on one computer and 8 percent fast on another, because
+time synchronisation under WSL2 was correcting it. `CLOCK_MONOTONIC_RAW` agreed with the
+Windows clock to 0.01 percent on all three, so every timer uses it.

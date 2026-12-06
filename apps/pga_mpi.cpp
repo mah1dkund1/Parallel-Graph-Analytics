@@ -108,12 +108,12 @@ int run(int argc, char** argv, int rank, int ranks) {
     stats = {};
     app::Answer answer;
     MPI_Barrier(MPI_COMM_WORLD);
-    const double start = MPI_Wtime();
+    const double start = pga::wall_seconds();
     if (o.algorithm == "bfs") answer = pga::bfs(policy, g, source);
     else if (o.algorithm == "sssp") answer = pga::sssp(policy, g, source);
     else if (o.algorithm == "cc") answer = pga::connected_components(policy, g);
     else answer = pga::pagerank(policy, g, app::pagerank_options(o));
-    const double seconds = MPI_Wtime() - start;
+    const double seconds = pga::wall_seconds() - start;
 
     // Time and communication time of the slowest rank; work summed over ranks.
     double times[3] = {seconds, stats.comm_seconds, stats.advance_seconds}, slowest[3] = {};
