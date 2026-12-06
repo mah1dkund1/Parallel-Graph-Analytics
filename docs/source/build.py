@@ -152,6 +152,47 @@ def metis_gain(suite):
             for d, _ in GRAPHS[:3]]
 
 
+def weak_table():
+    out = ""
+    for ranks, scale in ((1, 18), (2, 19), (4, 20), (8, 21)):
+        out += f"<tr><td class=n>{ranks}</td><td class=n>{2 ** scale:,}</td>" + "".join(
+            f"<td class=n>{ms('weak', dataset=f'kron{scale}', algorithm=a, ranks=ranks, partition=p):.0f}</td>"
+            for a in ("pagerank", "bfs") for p in ("block", "metis")) + "</tr>"
+    return out
+
+
+def full_cluster_table():
+    out = ""
+    with open(DOCS / "results" / "cluster" / "cluster.csv", newline="") as f:
+        share = {(r["dataset"], r["algorithm"]): float(r["comm_share"]) for r in csv.DictReader(f)
+                 if r["ranks"] == "3" and r["partition"] == "metis"}
+    for d, name in GRAPHS[:3]:
+        for k, (a, label) in enumerate((("bfs", "BFS"), ("sssp", "SSSP"), ("cc", "CC"), ("pagerank", "PR"))):
+            q = dict(dataset=d, algorithm=a, ranks=3)
+            times = [cluster_ms(d, a, 1), cluster_ms(d, a, 2), ms("cluster", partition="block", **q),
+                     cluster_ms(d, a, 3), ms("onenode", partition="metis", **q)]
+            out += "<tr>" + (f"<td rowspan=4>{name}</td>" if k == 0 else "") + f"<td>{label}</td>"
+            out += "".join(f"<td class=n>{t:,.0f}</td>" for t in times) + f"<td class=n>{share[d, a]:.0%}</td></tr>"
+    return out
+
+
+def waves():
+    spot = {"A": (12, 38), "B": (40, 16), "C": (40, 60), "D": (72, 16), "E": (72, 60), "F": (97, 38)}
+    o = ['<svg viewBox="0 0 346 98" width="340" height="98">']
+    for k, (title, active, done) in enumerate((("Start", "A", ""), ("After 1 superstep", "BC", "A"),
+                                               ("After 2 supersteps", "DE", "ABC"))):
+        x0 = 3 + 115 * k
+        for a, c in ("AB", "AC", "BC", "BD", "CE", "DF", "EF"):
+            o.append(f'<path d="M{x0 + spot[a][0]} {spot[a][1]}L{x0 + spot[c][0]} {spot[c][1]}" stroke="#999"/>')
+        for v, (x, y) in spot.items():
+            fill = BLUE if v in active else "#cfe2f8" if v in done else "white"
+            ink = "white" if v in active else "black"
+            o.append(f'<circle cx="{x0 + x}" cy="{y}" r="10" fill="{fill}" stroke="#777"/>'
+                     f'<text x="{x0 + x}" y="{y + 3.5}" font-size="10.5" text-anchor="middle" fill="{ink}">{v}</text>')
+        o.append(f'<text x="{x0 + 54}" y="92" font-size="10.5" text-anchor="middle">{title}</text>')
+    return "".join(o) + "</svg>"
+
+
 def architecture():
     """The algorithm on top, joined to one box per backend."""
     o = ['<svg viewBox="0 0 340 92" width="340" height="92">']
@@ -195,14 +236,17 @@ PARTS = {
     "r_speed": speedup_table(),
     "r_cluster": cluster_table(),
     "p_arch": architecture(),
+    "p_wave": waves(),
+    "p_weak": weak_table(),
+    "p_cluster": full_cluster_table(),
     "p_lock": line_chart([("Lock free", BLUE, "", "o", FREE), ("One lock", ORANGE, "6 4", "s", LOCK)],
-                         340, 165, 11, "black", "#e2e2e2"),
+                         340, 145, 11, "black", "#e2e2e2"),
     "p_mpi": bar_chart(NAMES, [("Block", BLUE, mpi("block")), ("Random", ORANGE, mpi("hash")),
                                ("Equal edges", GREEN, mpi("degree")), ("METIS", PURPLE, mpi("metis"))],
-                       340, 150, 10.5, "black", "#e2e2e2", digits=1),
+                       340, 128, 10.5, "black", "#e2e2e2", digits=1),
     "p_metis": bar_chart(NAMES[:3], [("On the desktop", BLUE, metis_gain("onenode")),
                                      ("Over the network", ORANGE, metis_gain("cluster"))],
-                         340, 135, 10.5, "black", "#e2e2e2", top_value=12, step=3, digits=1),
+                         340, 112, 10.5, "black", "#e2e2e2", top_value=12, step=3, digits=1),
     "p_h1": lock_table(),
     "p_opt": optimisation_table(),
 }

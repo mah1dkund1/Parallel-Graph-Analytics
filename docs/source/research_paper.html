@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>One Algorithm, Every Backend</title><style>
-@page{size:8.5in 11in;margin:.7in .625in .72in}
+@page{size:8.5in 11in;margin:.65in .625in .7in;@bottom-center{content:counter(page);font:9pt 'Times New Roman'}}
 *{box-sizing:border-box}body{margin:0;font:10pt/11.6pt "Times New Roman",serif;color:#000;hyphens:none}
 h1{font-size:23pt;line-height:27pt;font-weight:normal;text-align:center;margin:0 0 12pt}
 .auth{display:flex;justify-content:center;gap:34pt;text-align:center;margin-bottom:16pt;line-height:12.5pt}.auth b{font-size:11pt;font-weight:normal}
@@ -12,13 +12,13 @@ pre{font:8pt/10pt "Courier New",monospace;border-top:.6pt solid #000;border-bott
 figure{margin:6pt 0;break-inside:avoid;text-align:center}svg{max-width:100%;height:auto}svg text{font-family:"Times New Roman"}
 figcaption{font-size:8pt;line-height:9.6pt;text-align:left;margin-top:2pt}
 .t{break-inside:avoid;margin:7pt 0}.t .c{font-size:8pt;line-height:9.6pt;text-align:center;text-indent:0;font-variant:small-caps;margin-bottom:3pt}
-table{border-collapse:collapse;width:100%;font-size:8pt;line-height:9.8pt;text-align:left}th,td{border:.5pt solid #000;padding:1.5pt 3pt}th{font-weight:bold;text-align:center}td.n{text-align:center}
+table{border-collapse:collapse;width:99.5%;font-size:8pt;line-height:9.4pt;text-align:left}th,td{border:.5pt solid #000;padding:1pt 2pt}th{font-weight:bold;text-align:center}td.n{text-align:center}
 .ref{font-size:8pt;line-height:9.5pt;list-style:none;padding:0}.ref li{padding-left:.24in;text-indent:-.24in;margin-bottom:1.5pt;text-align:left;break-inside:avoid}
 </style></head><body>
 <h1>One Algorithm, Every Backend: Measuring the<br>Essentials of Parallel Graph Analytics</h1>
-<div class="auth"><div><b>Syed Ahmar Ali</b><br>Group Sentinel, Section D<br>23p-0686</div><div><b>Abdul Mahid</b><br>Group Sentinel, Section D<br>23i-0828</div><div><b>Ahmed Ijaz</b><br>Group Sentinel, Section D<br>23i-0644</div></div>
+<div class="auth"><div><b>Syed Ahmar Ali</b></div><div><b>Abdul Mahid</b></div><div><b>Ahmed Ijaz</b></div></div>
 <main>
-<p class="ab ni">Abstract: The Essentials abstraction proposes that a graph algorithm should be written once and then executed on different parallel hardware, but its publication implements only shared memory shortest paths and reports no measurements. We extend the abstraction into a C++20 framework in which breadth first search (BFS), single source shortest paths (SSSP), PageRank and connected components (CC) are each written once and run on serial, OpenMP, asynchronous, SIMD and MPI backends. The key change is to split the edge function of the paper into two halves joined by a message, so that the same program works with and without shared memory. We test seven hypotheses fixed before measurement. In 704 measured configurations every answer matched a serial reference. Replacing the single lock of the original design makes BFS and SSSP 5.0 to 35.5 times faster at 16 threads. On 8 cores, BFS on a social network with 68 million edges is 13.5 times faster than serial code and PageRank 4.2 times. Three hypotheses, on edge balancing, asynchronous execution and SIMD, are rejected. On three computers joined by a 100 Mbps network, every distributed run was slower than one computer, and the choice of graph partition changed the time by up to a factor of ten.</p>
+<p class="ab ni">Abstract: Fast parallel graph programs are usually written for one kind of hardware and rewritten for the next. The Essentials abstraction of Osama et al. proposes to write each algorithm only once, but its publication covers shortest paths on shared memory and reports no measurements. We turn the idea into a C++20 framework in which breadth first search (BFS), single source shortest paths (SSSP), PageRank and connected components (CC) are each written once and run on serial, OpenMP, asynchronous, SIMD and MPI backends. The key step is to split the work on an edge into sending and receiving a message. We then test seven hypotheses that were fixed before measuring. All answers in 704 measured configurations were correct. Our frontier without a lock makes BFS and SSSP 5.0 to 35.5 times faster at 16 threads than a design based on the original paper. On a social network with 68 million edges, 8 cores make BFS 13.5 times and PageRank 4.2 times faster than serial code. Hypotheses on edge balancing, asynchronous execution and SIMD are rejected. On three computers with a 100 Mbps network, every distributed run was slower than one computer, and a good partition of the graph made PageRank up to ten times faster than a simple one.</p>
 <p class="ab ni">Index Terms: graph analytics, parallel programming, OpenMP, MPI, SIMD, graph partitioning, reproducibility</p>
 
 <h2>I. Introduction</h2>
@@ -27,88 +27,120 @@ table{border-collapse:collapse;width:100%;font-size:8pt;line-height:9.8pt;text-a
 <p>This paper answers that question on CPUs. Our contributions are:</p>
 <ul><li>a framework in which four algorithms, each written once, run on five kinds of backend, including MPI (Sections III and IV);</li>
 <li>a test of seven hypotheses that we wrote down before measuring, including the three that failed (Section VI);</li>
-<li>a measurement of the same code on three computers, which separates the cost of splitting the work from the cost of the network (Section VI).</li></ul>
+<li>a measurement of the same code on three ordinary computers, which separates the cost of splitting the work from the cost of the network (Section VI);</li>
+<li>practical advice on which technique to use when (Section VII).</li></ul>
 
 <h2>II. Background and Related Work</h2>
-<p>Pregel [2] introduced vertex programs that exchange messages, and PowerGraph [3] divided them into smaller phases to handle vertices with many edges. Ligra [4] showed that a frontier with two operators is enough for many shared memory algorithms, and Gunrock [5] brought frontier operators to GPUs. McCune et al. [6] survey vertex programs. Each of these systems targets one kind of hardware, while Essentials aims at an abstraction that spans several.</p>
-<p>Most frontier systems follow the bulk synchronous model of Valiant [7]: computation proceeds in supersteps that end with a barrier. Asynchronous systems such as Atos [8] remove the barrier. Two known optimisations matter for our results. Beamer et al. [9] switch BFS between push, where active vertices update their neighbours, and pull, where unvisited vertices look for an active neighbour. Merrill and Garland [10] divide irregular work into equal parts by position rather than by row. METIS [11] splits a graph so that few edges cross between parts. We use the GAP Benchmark Suite [12] as an expert reference.</p>
+<h3>A. Terms</h3>
+<p>A graph consists of <b>vertices</b> joined by <b>edges</b>. An edge may have a cost. The <b>frontier</b> is the set of vertices that are active now. Processing the whole frontier once is called a <b>superstep</b>, and it produces the next frontier. Fig. 1 shows BFS, which finds the fewest edges from a start vertex to all others: the frontier moves through the graph like a wave. All vertices in one frontier can be processed in parallel.</p>
+<figure>{{p_wave}}<figcaption>Fig. 1. BFS from vertex A. The frontier is dark, finished vertices are light.</figcaption></figure>
+<p>In <b>push</b>, frontier vertices update their neighbours. In <b>pull</b>, vertices not yet reached look for a neighbour in the frontier and can stop at the first one. Push is better for small frontiers and pull for very large ones. With MPI, each process (a <b>rank</b>) owns some of the vertices. An edge between vertices of different ranks is a <b>cut edge</b> and causes communication.</p>
+<h3>B. Related Work</h3>
+<p>Pregel [2] introduced vertex programs that exchange messages, and PowerGraph [3] divided them into smaller phases to handle vertices with many edges. Ligra [4] showed that a frontier with a few operators is enough for many shared memory algorithms, and Gunrock [5] brought frontier operators to GPUs. McCune et al. [6] survey vertex programs. Each of these systems targets one kind of hardware, while Essentials aims at an abstraction that spans several.</p>
+<p>Most frontier systems follow the bulk synchronous model of Valiant [7], in which every superstep ends with a barrier where all threads wait for each other. Asynchronous systems such as Atos [8] remove the barrier. Three known techniques matter for our results. Beamer et al. [9] switch BFS between push and pull. Merrill and Garland [10] divide irregular work into equal parts by position rather than by row. METIS [11] splits a graph so that few edges are cut. We use the GAP Benchmark Suite [12] as an expert reference.</p>
 
 <h2>III. Programming Model</h2>
-<p>The edge function in [1] reads the distance of the source and writes the distance of the destination in one step. That needs both to be in the same memory. We split the step into two functions joined by a message: <b>emit</b> runs where the source lives, and <b>apply</b> runs where the destination lives. A third function, <b>combine</b>, merges messages for the same vertex. SSSP is written as:</p>
+<h3>A. From One Step to Two</h3>
+<p>The edge function in [1] reads the distance of the source and writes the distance of the destination in one step. That needs both values to be in the same memory, which is not the case on several computers. We split the step into functions joined by a message: <b>emit</b> runs where the source lives and creates the message, and <b>apply</b> runs where the destination lives and uses it. A third function, <b>combine</b>, merges messages for the same vertex. SSSP is written as:</p>
 <pre>emit(src, w):  return dist[src] + w
 apply(dst, m): return m &lt; atomic_min(dist[dst], m)
 combine(a, b): return min(a, b)</pre>
-<p>If apply returns true, the destination joins the next frontier, and the loop ends when the frontier is empty. A shared memory backend calls apply right after emit. The MPI backend first merges and sends the messages. Programs must not depend on the order in which messages arrive, which is what allows one program to run on every backend.</p>
-<figure>{{p_arch}}<figcaption>Fig. 1. Each algorithm is written once. The policy passed to it selects the backend.</figcaption></figure>
-<p>BFS and CC use the same three functions with hop counts and component labels as messages. PageRank [13] updates every vertex in each iteration, so it uses operators over all vertices instead of a frontier.</p>
+<p>Here atomic_min stores the smaller of the two values and returns the old one. As an example, let the source have distance 4, the edge have cost 3 and the destination have distance 9. Then emit returns 7. Because 7 is smaller than 9, apply stores 7 and returns true, and the destination joins the next frontier. If two threads offer 7 and 8 at the same time, the result is 7 in either order.</p>
+<p>The loop is the same for all frontier algorithms:</p>
+<pre>while the frontier is not empty:
+    for each src in frontier, in parallel:
+        for each edge (src, dst, w):
+            if apply(dst, emit(src, w)):
+                add dst to the next frontier
+    frontier = next frontier</pre>
+<h3>B. One Program for Every Backend</h3>
+<p>A shared memory backend calls apply right after emit. The MPI backend first combines and sends the messages. Programs must not depend on the order in which messages arrive. This rule is what allows one program to run on every backend (Fig. 2). Table I shows that three algorithms differ only in their message.</p>
+<figure>{{p_arch}}<figcaption>Fig. 2. Each algorithm is written once. The policy object passed to it selects the backend.</figcaption></figure>
+<div class="t"><p class="c">TABLE I<br>Three algorithms in the same model</p><table><tr><th>Algorithm</th><th>Value of a vertex</th><th>Message from emit</th><th>First frontier</th></tr><tr><td>BFS</td><td>Steps from start</td><td>Value + 1</td><td>Start vertex</td></tr><tr><td>SSSP</td><td>Distance from start</td><td>Value + edge cost</td><td>Start vertex</td></tr><tr><td>CC</td><td>Label of its group</td><td>Value</td><td>All vertices</td></tr></table></div>
+<p>In all three, apply keeps the smaller value. PageRank [13] is different: it updates every vertex in each iteration, so it uses operators over all vertices instead of a frontier.</p>
 
 <h2>IV. Backends</h2>
 <p><b>Serial.</b> The reference implementation of all operators on one thread.</p>
-<p><b>Locked.</b> Our version of the parallel loop in [1]. All threads take the same lock to add a vertex to the output frontier. It serves as the baseline for our own design.</p>
+<p><b>Locked.</b> Our version of the parallel loop in [1]. All threads take the same lock to add a vertex to the output frontier, and a vertex may be added twice. We use OpenMP threads in place of the C++ parallel algorithms of [1], so that the number of threads can be set. It is the baseline for our own design.</p>
 <p><b>OpenMP.</b> Each thread collects new vertices in a private list. A prefix sum over the list sizes gives every thread its position in the output, so all threads copy at once without a lock. An atomic bitmap keeps each vertex in the frontier only once. Work is divided by vertices or into equal numbers of edges, and the direction is push, pull, or automatic as in [9].</p>
 <p><b>Asynchronous.</b> Threads take small chunks from a shared queue, with no barriers. A counter of queued and running vertices detects the end.</p>
 <p><b>SIMD.</b> AVX2 gather instructions add several neighbour values at once in PageRank.</p>
-<p><b>MPI.</b> Every rank owns some vertices and stores their edges, and may use several OpenMP threads. After each superstep, ranks exchange merged messages with MPI_Alltoallv, and MPI_Allreduce checks whether any frontier is left. Vertices are assigned in four ways: <b>block</b> (equal ranges), <b>random</b> (by a hash), <b>equal edges</b> (ranges with similar numbers of edges) and <b>METIS</b>.</p>
+<p><b>MPI.</b> Every rank owns some vertices and stores their edges, and may use several OpenMP threads. A superstep has four parts:</p>
+<ol><li>Each rank processes its part of the frontier. Updates of its own vertices are applied at once.</li><li>Messages for vertices of other ranks are merged with combine, so that each vertex gets at most one message per rank.</li><li>Ranks exchange messages with MPI_Alltoallv and apply them.</li><li>MPI_Allreduce adds up the frontier sizes. If the sum is zero, the program ends.</li></ol>
+<p>Vertices are assigned to ranks in four ways: <b>block</b> (equal consecutive ranges), <b>random</b> (by a hash), <b>equal edges</b> (ranges with similar numbers of edges) and <b>METIS</b>.</p>
 
 <h2>V. Experimental Method</h2>
-<p><b>Graphs.</b> Table I lists the four real graphs, from SNAP [14]. SSSP uses fixed random costs from 1 to 255. Weak scaling uses synthetic Graph500 graphs [15].</p>
-<div class="t"><p class="c">TABLE I<br>Graphs</p><table><tr><th>Name</th><th>Dataset</th><th>Vertices</th><th>Edges</th></tr>
+<p><b>Graphs.</b> Table II lists the four real graphs, from SNAP [14]. SSSP uses fixed random costs from 1 to 255. Weak scaling uses synthetic Graph500 graphs [15]. Social networks have a few vertices with very many edges and short paths. The road network is the opposite: few edges per vertex and very long paths. This difference explains many of our results.</p>
+<div class="t"><p class="c">TABLE II<br>Graphs</p><table><tr><th>Name</th><th>Dataset</th><th>Vertices</th><th>Edges</th></tr>
 <tr><td>Google</td><td>web-Google</td><td class=n>875,713</td><td class=n>5,105,039</td></tr><tr><td>Roads</td><td>roadNet-CA</td><td class=n>1,965,206</td><td class=n>2,766,607</td></tr><tr><td>LiveJournal</td><td>soc-LiveJournal1</td><td class=n>4,846,609</td><td class=n>68,475,391</td></tr><tr><td>Orkut</td><td>com-Orkut</td><td class=n>3,072,441</td><td class=n>117,185,083</td></tr></table></div>
 <p><b>Single machine.</b> An Intel Core i7 14700 limited to its 8 performance cores (16 hardware threads), 32 GB of memory, Ubuntu 24.04, GCC 13.3 and Open MPI 4.1.6. Threads are pinned, except with MPI.</p>
-<p><b>Cluster.</b> A desktop (AMD Ryzen 5 3600, 6 cores, 32 GB) and two laptops (Intel Core i7 1065G7 and i5 10210U, 4 cores and 8 GB each) wired to one router. Each runs Ubuntu 24.04 in WSL2. We measured about 93 Mbps and a delay of 1 to 2 ms.</p>
+<p><b>Cluster.</b> Three ordinary computers (Table III) wired to one router. Each runs Ubuntu 24.04 in WSL2, with GCC 13.3 and Open MPI 4.1.6. We measured a bandwidth of about 93 Mbps and a delay of 1 to 2 ms.</p>
+<div class="t"><p class="c">TABLE III<br>Computers of the cluster</p><table><tr><th>Type</th><th>Processor</th><th>Cores</th><th>Memory</th></tr><tr><td>Desktop</td><td>AMD Ryzen 5 3600</td><td class=n>6</td><td class=n>32 GB</td></tr><tr><td>Laptop</td><td>Intel Core i7 1065G7</td><td class=n>4</td><td class=n>8 GB</td></tr><tr><td>Laptop</td><td>Intel Core i5 10210U</td><td class=n>4</td><td class=n>8 GB</td></tr></table></div>
 <p><b>Timing.</b> We report the median of 10 runs (5 on the cluster) after one warm up run, without loading time. PageRank always runs 20 iterations. Before the cluster runs we found that the normal Linux clock ran 8% slow on one computer and 8% fast on another, because WSL2 was correcting it. All cluster times therefore come from the raw hardware clock, which agreed with the Windows clock to 0.01%.</p>
 <p><b>Correctness.</b> Every measured answer is compared with a serial program: queue based BFS, Dijkstra, union find or power iteration. BFS, SSSP and CC must match exactly, and PageRank within a total difference of 0.000001. All 704 configurations passed, 564 on the single machine and 140 for the cluster study. In addition, 89 automated tests pass, and ThreadSanitizer reports no data race in the 81 tests that do not use MPI.</p>
 
 <h2>VI. Results</h2>
-<p class="ni">Table II summarises the hypotheses. Speedup is old time divided by new time, so values below 1 are slower.</p>
-<div class="t"><p class="c">TABLE II<br>Hypotheses fixed before measurement</p><table><tr><th></th><th>Hypothesis</th><th>Verdict</th></tr>
-<tr><td>H1</td><td>The lock stops scaling, the lock free design does not</td><td>Confirmed</td></tr>
-<tr><td>H2</td><td>At least 5x on 8 cores for BFS and PageRank on LiveJournal</td><td>Partly</td></tr>
-<tr><td>H3</td><td>Equal edges beat equal vertices on social and web graphs, and tie on Roads</td><td>Rejected</td></tr>
-<tr><td>H4</td><td>Switching direction gives BFS 2x on social graphs, little on Roads</td><td>Partly</td></tr>
-<tr><td>H5</td><td>Asynchronous SSSP and CC are faster on Roads, not on social graphs</td><td>Rejected</td></tr>
-<tr><td>H6</td><td>SIMD makes PageRank 1.5x to 2x faster</td><td>Rejected</td></tr>
-<tr><td>H7</td><td>MPI is correct, exceeds 2x on 4 ranks for PageRank, and equal edges beat block</td><td>Partly</td></tr></table></div>
+<p class="ni">Table IV summarises the hypotheses and their results. Speedup is old time divided by new time, so 2x is twice as fast and values below 1x are slower.</p>
+<div class="t"><p class="c">TABLE IV<br>Hypotheses fixed before measurement, and results</p><table><tr><th></th><th style="width:39%">Hypothesis</th><th>Measured</th><th>Verdict</th></tr>
+<tr><td>H1</td><td>The lock stops scaling, the design without it does not</td><td>Without lock faster in all 8 cases from 4 to 8 threads</td><td>Confirmed</td></tr>
+<tr><td>H2</td><td>At least 5x on 8 cores for BFS and PageRank on LiveJournal</td><td>BFS 13.5x, PageRank 4.2x</td><td>Partly</td></tr>
+<tr><td>H3</td><td>Equal edges beat equal vertices on social and web graphs, and tie on Roads</td><td>Slower or tied; mixed on Roads</td><td>Rejected</td></tr>
+<tr><td>H4</td><td>Switching direction gives BFS 2x on social graphs, little on Roads</td><td>3.2x and 5.0x; Roads 0.77x</td><td>Partly</td></tr>
+<tr><td>H5</td><td>Asynchronous SSSP and CC are faster on Roads, not on social graphs</td><td>Roads 0.46x and 0.55x; CC on social graphs 2.9x to 3.6x</td><td>Rejected</td></tr>
+<tr><td>H6</td><td>SIMD makes PageRank 1.5x to 2x faster</td><td>0.97x to 1.09x</td><td>Rejected</td></tr>
+<tr><td>H7</td><td>MPI is correct, exceeds 2x on 4 ranks for PageRank, and equal edges beat block</td><td>Always correct; with block only Roads exceeds 2x; 22 of 48 wins</td><td>Partly</td></tr></table></div>
 <h3>A. Removing the Lock (H1)</h3>
-<p>Fig. 2 compares the two frontier designs. With one lock, threads queue and 16 threads are no faster than one. Table III shows that at one thread the designs are similar in most cases, while at 16 threads the lock free design is 5.0 to 35.5 times faster. It was faster at 8 threads than at 4 in all 8 cases. The lock never exceeded a speedup of 2.1.</p>
-<figure>{{p_lock}}<figcaption>Fig. 2. SSSP on LiveJournal: speedup of each design over its own run on one thread.</figcaption></figure>
-<div class="t"><p class="c">TABLE III<br>Time with the lock divided by time without it</p><table><tr><th rowspan=2>Graph</th><th colspan=3>BFS, threads</th><th colspan=3>SSSP, threads</th></tr><tr><th>1</th><th>8</th><th>16</th><th>1</th><th>8</th><th>16</th></tr>{{p_h1}}</table></div>
+<p>Fig. 3 compares the two frontier designs. With one lock, threads queue and 16 threads are no faster than one. Table V shows that at one thread the designs are similar in most cases, while at 16 threads the lock free design is 5.0 to 35.5 times faster. It was faster at 8 threads than at 4 in all 8 cases. The lock never exceeded a speedup of 2.1. Not all of the gain comes from the lock itself, since our design also removes duplicate vertices. The one clear gap at one thread, 1.83 for SSSP on Orkut, hints at the size of that effect.</p>
+<figure>{{p_lock}}<figcaption>Fig. 3. SSSP on LiveJournal: speedup of each design over its own run on one thread.</figcaption></figure>
+<div class="t"><p class="c">TABLE V<br>Time with the lock divided by time without it</p><table><tr><th rowspan=2>Graph</th><th colspan=3>BFS, threads</th><th colspan=3>SSSP, threads</th></tr><tr><th>1</th><th>8</th><th>16</th><th>1</th><th>8</th><th>16</th></tr>{{p_h1}}</table></div>
 <h3>B. Speedup over Serial Code (H2)</h3>
-<p>Table IV compares OpenMP on 8 threads with the best serial program. On LiveJournal, BFS reaches 13.5x and PageRank 4.2x, so the target of 5x is met only for BFS. The BFS value exceeds the number of cores because switching direction skips edges that the serial code visits: with one thread it is already 2.1 times faster.</p>
-<div class="t"><p class="c">TABLE IV<br>Speedup of OpenMP on 8 threads over the best serial code</p><table><tr><th>Graph</th><th>BFS</th><th>SSSP</th><th>PageRank</th><th>CC</th></tr>{{r_speed}}</table></div>
+<p>Table VI compares OpenMP on 8 threads with the best serial program. On LiveJournal, BFS reaches 13.5x and PageRank 4.2x, so the target of 5x is met only for BFS. The BFS value exceeds the number of cores because switching direction skips edges that the serial code visits: with one thread it is already 2.1 times faster.</p>
+<div class="t"><p class="c">TABLE VI<br>Speedup of OpenMP on 8 threads over the best serial code</p><table><tr><th>Graph</th><th>BFS</th><th>SSSP</th><th>PageRank</th><th>CC</th></tr>{{r_speed}}</table></div>
 <p>CC on Roads is far slower than serial code. Our program passes labels from neighbour to neighbour, which needs hundreds of supersteps on a graph of large diameter, while serial union find needs one pass. The algorithm is the problem here, not the backend.</p>
 <h3>C. Balancing, Direction, Barriers and SIMD (H3 to H6)</h3>
 <p><b>Edge balancing</b> did not help. At 16 threads it was 7% to 32% slower than dividing by vertices for BFS, SSSP and CC on the social and web graphs, and tied for PageRank. A profile of CC on LiveJournal shows 13% more instructions, the cost of splitting. There was also little to gain, since dividing by vertices already balanced the work well.</p>
-<div class="t"><p class="c">TABLE V<br>Speedup of three optimisations</p><table><tr><th rowspan=2>Graph</th><th>Switching over push</th><th colspan=2>Asynchronous over bulk synchronous</th><th>SIMD over scalar</th></tr><tr><th>BFS</th><th>SSSP</th><th>CC</th><th>PageRank</th></tr>{{p_opt}}</table></div>
-<p><b>Switching direction</b> works on social graphs (Table V), where it reduces the edges inspected on Orkut from 234 to 58 million. On Roads it never switched to pull, yet was slower. We could not explain this.</p>
+<div class="t"><p class="c">TABLE VII<br>Speedup of three optimisations</p><table><tr><th rowspan=2>Graph</th><th>Switching over push</th><th colspan=2>Asynchronous over bulk synchronous</th><th>SIMD over scalar</th></tr><tr><th>BFS</th><th>SSSP</th><th>CC</th><th>PageRank</th></tr>{{p_opt}}</table></div>
+<p><b>Switching direction</b> works on social graphs (Table VII), where it reduces the edges inspected on Orkut from 234 to 58 million. On Roads it never switched to pull, yet was slower. We could not explain this.</p>
 <p><b>Removing barriers</b> gave the opposite of our prediction. On Roads, asynchronous SSSP made 49.5 million updates instead of 34.0 million, probably because threads used old distances and repeated work. CC on social graphs became 2.9 to 3.6 times faster: labels spread so quickly that updates on LiveJournal fell from 4.9 million to 29 thousand.</p>
 <p><b>SIMD</b> had almost no effect. On LiveJournal it executed 17% fewer instructions, but the instructions per cycle also fell from 0.94 to 0.82, and about 20% of cache references missed with and without SIMD. The loop waits for memory, not arithmetic.</p>
 <h3>D. MPI on One Machine (H7)</h3>
-<p>Fig. 3 shows PageRank with 4 ranks. With block, only Roads exceeds 2x. The random split cuts 75% of the edges and is always slowest. METIS cuts 10% on LiveJournal and 18% on Orkut, and is fastest there. Equal edges beat block in only 22 of 48 comparisons, although the load was better balanced. Communication explains this: with 8 ranks on LiveJournal it takes 72% of the time.</p>
-<figure>{{p_mpi}}<figcaption>Fig. 3. PageRank on one machine with 4 ranks: speedup over 1 rank for each partition.</figcaption></figure>
-<p>In a weak scaling test, where the graph doubles with the number of ranks, the time should stay constant. With block, PageRank instead rose from 129 ms on 1 rank to 935 ms on 8.</p>
+<p>Fig. 4 shows PageRank with 4 ranks. With block, only Roads exceeds 2x. The random split cuts 75% of the edges and is always slowest. METIS cuts 10% on LiveJournal and 18% on Orkut, and is fastest there. Equal edges beat block in only 22 of 48 comparisons, although the load was much better balanced on the social graphs. Communication is the likely reason: with 8 ranks and block on LiveJournal it takes 72% of the time.</p>
+<figure>{{p_mpi}}<figcaption>Fig. 4. PageRank on one machine with 4 ranks: speedup over 1 rank for each partition.</figcaption></figure>
+<p>In a weak scaling test, the graph doubles with the number of ranks, so the time should ideally stay constant. Table VIII shows that it grows. METIS does not help on these synthetic graphs.</p>
+<div class="t"><p class="c">TABLE VIII<br>Weak scaling: time in ms as graph and ranks double</p><table><tr><th rowspan=2>Ranks</th><th rowspan=2>Vertices</th><th colspan=2>PageRank</th><th colspan=2>BFS</th></tr><tr><th>Block</th><th>METIS</th><th>Block</th><th>METIS</th></tr>{{p_weak}}</table></div>
 <h3>E. MPI on Three Computers</h3>
-<p>We then ran one rank with 4 threads on each computer. To isolate the network, we also ran the same three ranks on the desktop alone. Table VI gives the result.</p>
-<div class="t"><p class="c">TABLE VI<br>Time in ms on 1, 2 and 3 computers (METIS), and with 3 ranks on the desktop alone</p><table><tr><th>Algorithm</th><th>Graph</th><th>1</th><th>2</th><th>3</th><th>3 ranks, desktop</th></tr>{{r_cluster}}</table></div>
+<p>We then ran one rank with 4 threads on each computer. To isolate the network, we also ran the same three ranks on the desktop alone. Table IX gives the result.</p>
+<div class="t"><p class="c">TABLE IX<br>Time in ms on the cluster. Last columns: 3 ranks on the desktop alone, and share of communication on 3 computers (both METIS)</p><table><tr><th rowspan=2>Graph</th><th rowspan=2></th><th colspan=4>Computers</th><th rowspan=2>Desktop</th><th rowspan=2>Comm.</th></tr><tr><th>1</th><th>2, METIS</th><th>3, block</th><th>3, METIS</th></tr>{{p_cluster}}</table></div>
 <p>All 64 runs on two or three computers were correct, and <b>all were slower than one computer</b>. Two separate effects explain this:</p>
 <ul><li><b>Bandwidth.</b> PageRank on LiveJournal sends 86 MB per computer on average. At 93 Mbps this alone takes about 7 s, but one computer solves the whole problem in 1.7 s. No implementation that sends this much data can win on this network.</li>
 <li><b>Delay.</b> BFS on Roads sends only 5 kB in total, but needs 727 supersteps. Over the network each one takes about 2.5 ms longer than on the desktop, which is most of the 2.1 s.</li></ul>
-<p>The same three ranks on the desktop stay close to the time of one computer in three of the four rows, so splitting the program is cheap there and the network is expensive. The slower laptops contribute to the difference, but communication accounts for 88% to 96% of the time on three computers.</p>
-<figure>{{p_metis}}<figcaption>Fig. 4. PageRank with 3 ranks: time with block divided by time with METIS.</figcaption></figure>
-<p>Fig. 4 shows the most useful consequence. On one machine METIS gains at most 1.4x over block, because messages are cheap. Over the network it gains 10x on Google, where it cuts 0.8% of the edges instead of 67%, and 2x on LiveJournal. On Roads block already cuts under 0.5%, so nothing is gained. A partition that looks unimportant on one machine can decide the performance of a cluster.</p>
+<p>The last columns of Table IX separate the two costs. With three ranks on the desktop alone, most times are close to those of one rank, so splitting the program is cheap. Over the network, communication takes 81% to 96% of the time. Part of this is waiting for the slower laptops, which we did not measure separately.</p>
+<figure>{{p_metis}}<figcaption>Fig. 5. PageRank with 3 ranks: time with block divided by time with METIS.</figcaption></figure>
+<p>Fig. 5 shows the most useful consequence. On one machine METIS gains at most 1.4x over block, because messages are cheap. Over the network it gains 10x on Google, where it cuts 0.8% of the edges instead of 67%, and 2x on LiveJournal. On Roads block already cuts under 0.5%, so nothing is gained. A partition that looks unimportant on one machine can decide the performance of a cluster.</p>
 <h3>F. Comparison with Expert Code</h3>
 <p>GAP [12] is 1.5 to 3.3 times faster than our OpenMP backend for BFS and PageRank, and 3.3 to 46 times faster for CC, where it uses a better algorithm. The comparison is approximate, since for example GAP starts BFS from random vertices and we start from the vertex with the most outgoing edges. Part of the gap may be the price of the abstraction, but we did not measure that separately.</p>
 
-<h2>VII. Discussion and Limitations</h2>
-<p>The abstraction did what it promises: four programs ran unchanged, and correctly, on every backend. Portability of code did not bring portability of performance, however. The best option depended on the graph and the algorithm in almost every experiment, and the design that suits a social network often harms a road network.</p>
-<p>The rejected hypotheses have a common cause. We expected arithmetic and load balance to be the limits, but memory and communication were. Optimisations that reduce data movement (a better partition, switching direction) paid off more than those that speed up computation (SIMD, edge balancing).</p>
-<p>Several limits apply. The single machine was shared with other users, so differences of a few percent should be ignored: four equivalent one rank runs differed by up to 13%. The profiles cover whole processes and are single runs. Every MPI rank keeps a value for every vertex, which limits graph size, and MPI supports push only. Orkut was not run on the cluster. The cluster mixes different processors and has a slow network, so our results do not show how the framework would scale on a fast one.</p>
+<h2>VII. Discussion</h2>
+<h3>A. Does the Abstraction Work?</h3>
+<p>Yes, for writing code. Four programs ran unchanged and correctly on every backend. No, for speed. The best option depended on the graph and the algorithm in almost every experiment, and a design that suits a social network often harms a road network.</p>
+<p>The rejected hypotheses have much in common. We expected arithmetic and load balance to be the limits, but memory and communication often mattered more. In our tests, techniques that move less data (a better partition, switching direction) paid off more than those that speed up computation (SIMD, edge balancing).</p>
+<h3>B. When Is a Cluster Worth It?</h3>
+<p>The time lost to the network is at least</p>
+<p class="ni" style="text-align:center;margin:3pt 0">T = 8D / B + S L</p>
+<p class="ni">where D is the number of bytes each computer sends, B the bandwidth in bits per second, S the number of supersteps and L the delay of one exchange. More computers help only if T is smaller than the computing time they save. For PageRank on LiveJournal, three equal computers could save at most 1.1 s of the 1.7 s. Sending 86 MB in 1.1 s needs about 600 Mbps. This is an estimate, not a measurement, and leaves out the delay and the final collection of the answer. It suggests that a gain is impossible on our network, but might be possible at 1 Gbps.</p>
+<h3>C. Practical Advice</h3>
+<ul><li>Avoid a shared lock around the frontier. This gave the largest gain in our study.</li><li>For BFS on social networks, switch between push and pull. On road networks, use push only.</li><li>For CC on social networks, remove the barriers. On road networks, use a different algorithm, such as union find.</li><li>Do not expect SIMD to help when memory access is irregular. Profile first.</li><li>Use several computers only if the graph does not fit on one, or the network is fast. If so, partition with METIS.</li></ul>
+<h3>D. Limitations</h3>
+<p>The single machine was shared with other users, so small differences should be ignored: four equivalent runs with one rank differed by up to 13%. The profiles are single runs that cover the whole process. Every MPI rank keeps a value for every vertex, which limits the graph size, and MPI supports push only. Orkut was not run on the cluster. The cluster mixes different processors and has a slow network, so our results do not show how the framework would scale on a fast one. Four graphs and four algorithms cannot represent all graph problems.</p>
 
 <h2>VIII. Conclusion</h2>
 <p>We turned the Essentials abstraction into a working framework and measured it. Splitting the edge function into emit and apply lets one program run on threads, vector units and several computers. Removing the lock was the most important improvement to the original design. Three of seven hypotheses were wrong, and on a 100 Mbps network, adding computers made every run slower. Future work should replace label propagation with a faster method for connected components, reduce communication in the MPI backend, and repeat the cluster study on a fast network.</p>
 
+<h2>Code and Data Availability</h2>
+<p>The source code, tests, experiment scripts and every measurement are at github.com/mah1dkund1/Parallel-Graph-Analytics. The commands make data, make experiments and make cluster download the graphs and repeat the experiments. Figures 3 to 5 and Tables V to IX are generated from the recorded measurements.</p>
+
 <h2>Acknowledgment</h2>
-<p>We used OpenMP, Open MPI, METIS, GoogleTest and GCC, and graphs from SNAP. The code of [1] was studied, but none was copied. Our code and all measurements are at github.com/mah1dkund1/Parallel-Graph-Analytics.</p>
+<p>We used OpenMP, Open MPI, METIS, GoogleTest and GCC, and graphs from SNAP. The code of [1] was studied, but none was copied.</p>
 
 <h2>References</h2>
 <ol class="ref">
